@@ -92,9 +92,9 @@ drop policy if exists p_select on public.projects;
 drop policy if exists p_insert on public.projects;
 drop policy if exists p_update on public.projects;
 drop policy if exists p_delete on public.projects;
-create policy p_select on public.projects for select to authenticated using (can_read_full(id));
+create policy p_select on public.projects for select to authenticated using (owner = auth.uid() or can_read_full(id));
 create policy p_insert on public.projects for insert to authenticated with check (owner = auth.uid());
-create policy p_update on public.projects for update to authenticated using (can_edit(id)) with check (can_edit(id));
+create policy p_update on public.projects for update to authenticated using (owner = auth.uid() or can_edit(id)) with check (owner = auth.uid() or can_edit(id));
 create policy p_delete on public.projects for delete to authenticated using (owner = auth.uid());
 
 -- собственикът не може да се сменя; ограничение на размера
