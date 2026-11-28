@@ -1,8 +1,8 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611282001';
-import { num, polyArea, inPoly } from './model.js?v=2611282001';
-import * as B from './backend.js?v=2611282001';
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611282022';
+import { num, polyArea, inPoly } from './model.js?v=2611282022';
+import * as B from './backend.js?v=2611282022';
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');

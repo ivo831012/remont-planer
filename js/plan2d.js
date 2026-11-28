@@ -1,8 +1,9 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611282001';
-import { imageColor } from './imgcolor.js?v=2611282001';
-import { I } from './ui.js?v=2611282001';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun } from './model.js?v=2611282022';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex } from './shapeedit.js?v=2611282022';
+import { imageColor } from './imgcolor.js?v=2611282022';
+import { I, NumIn } from './ui.js?v=2611282022';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -11,7 +12,12 @@ const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
 function rectPoly(W, t0, t1, s0, s1) { return pts([P(W, t0, s0), P(W, t1, s0), P(W, t1, s1), P(W, t0, s1)]); }
 
-export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged, onRotate, onWall, onDelete, onDetails }) {
+export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged, onRotate, onWall, onDelete, onDetails, shapeEdit, onShapeEdit, onShape }) {
+  const [tmp, setTmp] = useState(null); // временната форма, докато се влачи
+  const [ssel, setSsel] = useState(null); // {t:'v'|'w', k}
+  const [ortho, setOrtho] = useState(true);
+  const edit = !!shapeEdit && !readOnly;
+  useEffect(() => { setSsel(null); setTmp(null); if (edit) setOrtho(isRect(roomPoly(room))); }, [edit, room.id]);
   const svgRef = useRef(null);
   const [vb, setVb] = useState(null);
   const [pxPerCm, setPx] = useState(1);
@@ -58,7 +64,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const colOf = (f) => (f ? (!f.sure && imgC[f.img]) || f.color : null);
 
   const onDownItem = (e, it) => {
-    e.stopPropagation();
+    e.stopPropagation(); if (edit) return;
     onSelect(it.id);
     if (readOnly) return;
     pointers.current.set(e.pointerId, e);
@@ -67,12 +73,20 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     gesture.current = { type: 'item', id: it.id, sx: x, sy: y, ox: Number(it.x) || 0, oy: Number(it.y) || 0, moved: false, f: footprint(it) };
   };
   const onDownOpening = (e, kind, op) => {
-    e.stopPropagation();
+    e.stopPropagation(); if (edit) return;
     onSelect('o:' + op.id);
     if (readOnly) return;
     svgRef.current.setPointerCapture(e.pointerId);
     const [x, y] = toCm(e);
     gesture.current = { type: 'op', kind, id: op.id, sx: x, sy: y, off: op.off, wall: op.wall, width: op.width };
+  };
+  const onDownVtx = (e, k) => {
+    e.stopPropagation(); svgRef.current.setPointerCapture(e.pointerId); setSsel({ t: 'v', k });
+    gesture.current = { type: 'vtx', k, P0: roomPoly(room), moved: false };
+  };
+  const onDownWall = (e, i, W) => {
+    e.stopPropagation(); svgRef.current.setPointerCapture(e.pointerId); setSsel({ t: 'w', k: i });
+    const [x, y] = toCm(e); gesture.current = { type: 'wallmv', i, n: W.n, sx: x, sy: y, P0: roomPoly(room), moved: false };
   };
   const onDownBg = (e) => {
     pointers.current.set(e.pointerId, e);
@@ -87,6 +101,8 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const onMove = (e) => {
     const g = gesture.current; if (!g) return;
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, e);
+    if (g.type === 'vtx') { const [x, y] = toCm(e); g.moved = true; g.P = moveVertex(g.P0, g.k, [Math.round(x), Math.round(y)], ortho); setTmp(g.P); return; }
+    if (g.type === 'wallmv') { const [x, y] = toCm(e), sh = Math.round((x - g.sx) * g.n[0] + (y - g.sy) * g.n[1]); if (Math.abs(sh) > 1) g.moved = true; g.P = moveWall(g.P0, g.i, g.n, sh); setTmp(g.P); return; }
     if (g.type === 'item') {
       const [x, y] = toCm(e);
       let nx = Math.round((g.ox + x - g.sx) / SNAP) * SNAP, ny = Math.round((g.oy + y - g.sy) / SNAP) * SNAP;
@@ -123,11 +139,14 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     if (!g) return;
     if (g.type === 'item' && g.moved && drag) onPatchItem(g.id, { x: drag.x, y: drag.y });
     if (g.type === 'op' && g.moved && g.newOff != null) onPatchOpening(g.kind, g.id, { off: g.newOff });
-    if (g.type === 'pan' && !g.moved) onSelect('room');
+    if ((g.type === 'vtx' || g.type === 'wallmv') && g.moved && g.P) { const Q = g.P; onShape((r) => { r.poly = Q; }); }
+    if (g.type === 'vtx' || g.type === 'wallmv') { setTimeout(() => setTmp(null), 0); }
+    if (g.type === 'pan' && !g.moved) { if (edit) setSsel(null); else onSelect('room'); }
     setDrag(null);
   };
 
   if (!vb) return html`<svg class="plan" ref=${svgRef}></svg>`;
+  if (tmp) room = { ...room, poly: tmp };
   const fs = 13 / pxPerCm; // размер на шрифта в см, за да е ~13px
   const poly = pts(roomPoly(room));
   const grid = [];
@@ -182,7 +201,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
 
   const dimY = -T - 42, dimX = -T - 42;
   const selItem = items.find((i) => i.id === selId);
-  return html`<svg class="plan" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+  return html`<svg class=${'plan' + (edit ? ' editing' : '')} ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp} role="img" aria-label=${`План на ${room.name}`}>
     <defs><clipPath id=${'clip-' + room.id}><polygon points=${poly}/></clipPath></defs>
     <polygon class="wall" points=${poly} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
@@ -204,7 +223,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     ${fin.walls ? html`<polygon class="wfin" points=${poly} clip-path=${`url(#clip-${room.id})`} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></polygon>` : null}
     ${openings}
     ${furn}
-    <g>
+    <g style=${edit ? 'display:none' : ''}>
       <line class="dimline" x1="0" y1=${dimY} x2=${room.w} y2=${dimY} vector-effect="non-scaling-stroke"/>
       <line class="dimline" x1="0" y1=${dimY - 8} x2="0" y2=${dimY + 8} vector-effect="non-scaling-stroke"/>
       <line class="dimline" x1=${room.w} y1=${dimY - 8} x2=${room.w} y2=${dimY + 8} vector-effect="non-scaling-stroke"/>
@@ -214,8 +233,24 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       <line class="dimline" x1=${dimX - 8} y1=${room.d} x2=${dimX + 8} y2=${room.d} vector-effect="non-scaling-stroke"/>
       <text class="dimtxt" x=${dimX - fs * 0.9} y=${room.d / 2} font-size=${fs} transform=${`rotate(-90 ${dimX - fs * 0.9} ${room.d / 2})`}>${num(room.d / 100, 2)} м</text>
     </g>
+    ${edit ? (() => { const ws = roomWalls(room), PP = roomPoly(room), hr = 9 / pxPerCm; return html`<g class="shape-ed">
+      ${ws.map((W, i) => { const m = P(W, W.len / 2, 0), lb = P(W, W.len / 2, -T - (Math.abs(W.n[0]) > 0.5 ? fs * 0.4 : fs * 1.1)), on = ssel && ssel.t === 'w' && ssel.k === i;
+        return html`<g>
+          <line class=${'sh-wall' + (on ? ' on' : '')} x1=${W.o[0]} y1=${W.o[1]} x2=${W.o[0] + W.a[0] * W.len} y2=${W.o[1] + W.a[1] * W.len} stroke-width=${2 * T + 6} onPointerDown=${(e) => onDownWall(e, i, W)}><title>Влачи стената</title></line>
+          <text class=${'sh-len' + (on ? ' on' : '')} x=${lb[0]} y=${lb[1]} font-size=${fs} text-anchor=${-W.n[0] > 0.5 ? 'start' : -W.n[0] < -0.5 ? 'end' : 'middle'} onPointerDown=${(e) => { e.stopPropagation(); setSsel({ t: 'w', k: i }); }}>${Math.round(W.len)} см</text>
+          ${W.len > 60 ? html`<g class="sh-plus" onPointerDown=${(e) => { e.stopPropagation(); onShape((r) => { insertVertex(r, i, m); }); setSsel({ t: 'v', k: i + 1 }); }}><circle cx=${m[0]} cy=${m[1]} r=${hr * 0.85}/><path d=${`M${m[0] - hr * 0.45} ${m[1]}H${m[0] + hr * 0.45}M${m[0]} ${m[1] - hr * 0.45}V${m[1] + hr * 0.45}`}/><title>Добави ъгъл тук</title></g>` : null}
+        </g>`; })}
+      ${PP.map((p, k) => html`<circle class=${'sh-v' + (ssel && ssel.t === 'v' && ssel.k === k ? ' on' : '')} cx=${p[0]} cy=${p[1]} r=${hr} onPointerDown=${(e) => onDownVtx(e, k)}><title>Влачи ъгъла</title></circle>`)}
+    </g>`; })() : null}
   </svg>
-  ${selItem && !readOnly ? html`<div class="itbar noprint">
+  ${edit ? (() => { const ws = roomWalls(room), sw = ssel && ssel.t === 'w' ? ws[ssel.k] : null; return html`<div class="itbar shapebar noprint">
+    <button class=${'sw' + (ortho ? ' on' : '')} onClick=${() => setOrtho(!ortho)} aria-label="Прави ъгли"></button><span class="itbar-l" style="display:inline">Прави ъгли</span>
+    ${sw ? html`<span class="itbar-l" style="display:inline">Стена ${ssel.k + 1}:</span><div style="width:110px"><${NumIn} value=${Math.round(sw.len)} min=${20} suf="см" onChange=${(v) => { const k = ssel.k; onShape((r) => { r.poly = setWallLen(r.poly, k, v); }); }}/></div>` : null}
+    ${ssel && ssel.t === 'v' && roomPoly(room).length > 3 ? html`<button class="btn sm" onClick=${() => { const k = ssel.k; onShape((r) => { removeVertex(r, k); }); setSsel(null); }}>${I.trash()} Махни ъгъла</button>` : null}
+    <button class="btn sm pri" onClick=${() => onShapeEdit(false)}>Готово</button>
+  </div>
+  <div class="shape-hint noprint">Влачи кръгчетата (ъглите) или самите стени. „+“ добавя ъгъл. Цъкни на дължина, за да я въведеш точно. Мебелите остават на място.</div>`; })() : null}
+  ${selItem && !readOnly && !edit ? html`<div class="itbar noprint">
     <button class="btn sm" onClick=${() => onRotate(selItem.id)} title="Завърти на 90° (клавиш R)">${I.rot()} Завърти</button>
     <span class="itbar-l">До стена:</span>
     ${[['n', '↑'], ['e', '→'], ['s', '↓'], ['w', '←']].map(([k, a]) => html`<button class="btn sm icon" onClick=${() => onWall(selItem.id, k)} title=${'Гърбом към ' + { n: 'горната', e: 'дясната', s: 'долната', w: 'лявата' }[k] + ' стена'}>${a}</button>`)}

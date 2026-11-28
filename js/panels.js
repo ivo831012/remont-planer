@@ -1,13 +1,13 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282001';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282001';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282001';
-import { parseDims, parsePrice } from './model.js?v=2611282001';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282001';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282001';
-import { roleName } from './app.js?v=2611282001';
-import { ShopSearch } from './shopsearch.js?v=2611282001';
+import * as B from './backend.js?v=2611282022';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282022';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282022';
+import { parseDims, parsePrice } from './model.js?v=2611282022';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282022';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282022';
+import { roleName } from './app.js?v=2611282022';
+import { ShopSearch } from './shopsearch.js?v=2611282022';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -211,7 +211,7 @@ function Comments({ list, pid, itemId, canComment, user, setComments }) {
 }
 
 // ---------------- Стая ----------------
-function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal }) {
+function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit }) {
   if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
   const dis = !canEdit;
   const add = (kind, open) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; const L = longestWalls(r); r[kind].push(kind === 'doors' ? { id: uid(), wall: r.poly ? L[0].key : 's', off: 20, width: open ? 100 : 90, hinge: 'l', ...(open ? { open: true, h: 210 } : {}) } : { id: uid(), wall: r.poly ? (L[1] || L[0]).key : 'n', off: 40, width: 120 }); });
@@ -230,6 +230,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
       <label class="fld"><span>Дължина</span><${NumIn} value=${room.d} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ d: v, ...(room.poly ? { poly: room.poly.map(([x, y]) => [x, Math.round((y * v) / room.d)]) } : {}) })}/></label>
       <label class="fld"><span>${room.slope ? 'Най-високо' : 'Височина'}</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
     </div>
+    ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>

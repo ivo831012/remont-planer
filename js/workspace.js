@@ -1,15 +1,16 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282001';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282001';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282001';
-import { Plan2D } from './plan2d.js?v=2611282001';
-import { ImportModal } from './importplan.js?v=2611282001';
-import { KitchenModal } from './kitchen.js?v=2611282001';
-import { Overview } from './overview.js?v=2611282001';
-import { BudgetModal } from './budget.js?v=2611282001';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282001';
-import { go, toggleTheme, roleName } from './app.js?v=2611282001';
+import * as B from './backend.js?v=2611282022';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282022';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282022';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282022';
+import { Plan2D } from './plan2d.js?v=2611282022';
+import { ImportModal } from './importplan.js?v=2611282022';
+import { KitchenModal } from './kitchen.js?v=2611282022';
+import { Overview } from './overview.js?v=2611282022';
+import { BudgetModal } from './budget.js?v=2611282022';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282022';
+import { go, toggleTheme, roleName } from './app.js?v=2611282022';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -21,6 +22,8 @@ export function Workspace({ pid, user }) {
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState('details');
   const [mode, setMode] = useState('2d');
+  const [shapeEdit, setShapeEdit] = useState(false);
+  useEffect(() => { setShapeEdit(false); }, [roomId]);
   const [scope, setScope] = useState('room');
   const [modal, setModal] = useState(null);
   const [sync, setSync] = useState('ok');
@@ -208,7 +211,8 @@ export function Workspace({ pid, user }) {
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
         : mode === 'all' && doc.rooms.length > 1 ? html`<${Overview} doc=${doc} currentId=${room.id} onOpen=${openRoom} onMove=${moveRooms} readOnly=${!canEdit}/>`
-        : mode !== '3d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${selectFromPlan} onDetails=${() => setSheet(true)} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged} onRotate=${rotate} onWall=${toWall} onDelete=${removeItem}/>`
+        : mode !== '3d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${selectFromPlan} onDetails=${() => setSheet(true)} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged} onRotate=${rotate} onWall=${toWall} onDelete=${removeItem}
+          shapeEdit=${shapeEdit} onShapeEdit=${setShapeEdit} onShape=${(fn) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); ensurePoly(r); fn(r); normShape(r, d.items.filter((i) => i.roomId === r.id)); })}/>`
         : html`<${View3D} doc=${doc} room=${room}/>`}
       ${mode === 'all' && doc.rooms.length > 1 ? html`<div class="hint desk-only">Натисни стая, за да я отвориш.${canEdit ? ' Влачи я, за да я наместиш до съседните.' : ''}</div>` : null}
       ${room && mode === '2d' && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
@@ -216,7 +220,7 @@ export function Workspace({ pid, user }) {
     ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => firstSignal.item && select(firstSignal.item)}>${I.info()} ${firstSignal.text}${roomSignals.length > 1 ? ` (и още ${roomSignals.length - 1})` : ''}</div>` : null}
   </section>`;
 
-  const Side = html`<${SidePanel} ...${{ doc, room, selId, tab, setTab, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, onClose: () => setSheet(false), addRoom, setModal }}/>`;
+  const Side = html`<${SidePanel} ...${{ doc, room, selId, tab, setTab, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, onClose: () => setSheet(false), addRoom, setModal, onShapeEdit: () => { setMode('2d'); setSelId(null); setShapeEdit(true); if (narrow) { setSheet(false); setView('plan'); } } }}/>`;
 
   const parts = CATS.map((c) => ({ v: calc.byCat[c.id] || 0, c: c.color }));
   const readyIn = calc.ready ? daysFromNow(calc.ready) : 0;
@@ -309,7 +313,7 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611282001').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611282022').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
