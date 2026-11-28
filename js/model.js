@@ -25,7 +25,7 @@ export const STATUSES = [
 ];
 export const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[1];
 
-export const UNITS = ['бр', 'м²', 'м', 'л', 'кг', 'пакет', 'к-т', 'час', 'услуга', 'курс'];
+export const UNITS = ['бр', 'м²', 'м', 'л', 'кг', 'пакет', 'кутия', 'кофа', 'торба', 'ролка', 'к-т', 'час', 'услуга', 'курс'];
 
 // Бързи шаблони с типични размери (см)
 export const PRESETS = [
@@ -199,7 +199,44 @@ export function slopeArea(r) {
   return ((Math.max(...ts) - Math.min(...ts)) * Math.hypot(run, H - low)) / 10000;
 }
 
+// ---------- Калкулатор на материали ----------
+// it.calc = { type, surf, waste, rate, coats, pack }: количеството (в пакети/кофи/торби) се смята от стаята и се обновява само.
+// rate: за плочки/ламинат 1 (м² на м²); за боя м² на литър; за смеси кг на м² (на слой/мм).
+export const MATS = [
+  { id: 'laminate', name: 'Ламинат / паркет', surf: 'floor', unit: 'пакет', amt: 'м²', waste: 7, pack: 2.13, kind: 'area', price: 28 },
+  { id: 'tilesF', name: 'Плочки за под', surf: 'floor', unit: 'кутия', amt: 'м²', waste: 10, pack: 1.44, kind: 'area', price: 30 },
+  { id: 'tilesW', name: 'Фаянс (стени)', surf: 'walls', unit: 'кутия', amt: 'м²', waste: 10, pack: 1.5, kind: 'area', price: 30 },
+  { id: 'underlay', name: 'Подложка за ламинат', surf: 'floor', unit: 'ролка', amt: 'м²', waste: 5, pack: 10, kind: 'area', price: 15 },
+  { id: 'paintW', name: 'Боя за стени', surf: 'walls', unit: 'кофа', amt: 'л', waste: 5, pack: 5, kind: 'paint', rate: 10, coats: 2, price: 45 },
+  { id: 'paintC', name: 'Боя за таван', surf: 'ceiling', unit: 'кофа', amt: 'л', waste: 5, pack: 5, kind: 'paint', rate: 10, coats: 2, price: 40 },
+  { id: 'primer', name: 'Грунд (стени и таван)', surf: 'wallsceil', unit: 'кофа', amt: 'л', waste: 5, pack: 5, kind: 'paint', rate: 7, coats: 1, price: 20 },
+  { id: 'putty', name: 'Шпакловка', surf: 'wallsceil', unit: 'торба', amt: 'кг', waste: 5, pack: 20, kind: 'mix', rate: 1.2, coats: 2, price: 18 },
+  { id: 'glue', name: 'Лепило за плочки', surf: 'floor', unit: 'торба', amt: 'кг', waste: 5, pack: 25, kind: 'mix', rate: 4, coats: 1, price: 14 },
+  { id: 'grout', name: 'Фугираща смес', surf: 'floor', unit: 'кутия', amt: 'кг', waste: 5, pack: 2, kind: 'mix', rate: 0.4, coats: 1, price: 8 },
+  { id: 'screed', name: 'Саморазливна замазка', surf: 'floor', unit: 'торба', amt: 'кг', waste: 5, pack: 25, kind: 'mix', rate: 1.6, coats: 5, price: 16 },
+  { id: 'skirting', name: 'Первази (лайсни)', surf: 'perim', unit: 'бр', amt: 'м', waste: 5, pack: 2.5, kind: 'len', price: 9 },
+];
+export const SURFS = { floor: 'под', walls: 'стени', ceiling: 'таван', wallsceil: 'стени и таван', perim: 'периметър без вратите' };
+// периметър на пода в метри без широчината на вратите (за первази)
+export function perimeter(r) { return (roomWalls(r).reduce((s, w) => s + w.len, 0) - (r.doors || []).reduce((s, d) => s + (Number(d.width) || 0), 0)) / 100; }
+export function surfBase(r, surf) {
+  if (surf === 'walls') return wallArea(r);
+  if (surf === 'ceiling') return r.slope ? usableArea(r, (Number(r.h) || 260) - 0.01) + slopeArea(r) : roomArea(r);
+  if (surf === 'wallsceil') return wallArea(r) + surfBase(r, 'ceiling');
+  if (surf === 'perim') return perimeter(r);
+  return roomArea(r);
+}
+// { base, amount, packs }: колко трябва (м², л, кг или м) и колко пакета
+export function calcNeed(c, r) {
+  const base = surfBase(r, c.surf), w = 1 + (Number(c.waste) || 0) / 100;
+  let amount = base * w;
+  if (c.kind === 'paint') amount = (base * (Number(c.coats) || 1) / Math.max(0.1, Number(c.rate) || 10)) * w;
+  if (c.kind === 'mix') amount = base * (Number(c.rate) || 1) * (Number(c.coats) || 1) * w;
+  return { base, amount, packs: Math.max(0, Math.ceil(amount / Math.max(0.01, Number(c.pack) || 1) - 1e-9)) };
+}
+
 export function effQty(it, doc) {
+  if (it.calc) { const r = doc.rooms.find((x) => x.id === it.roomId); if (r) return calcNeed(it.calc, r).packs; }
   if (it.qtyAuto) {
     const r = doc.rooms.find((x) => x.id === it.roomId);
     if (r) {

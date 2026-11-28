@@ -415,3 +415,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan.editing .myroom .floor{cursor:move}
 .rtab.addr{position:sticky;right:0;display:inline-flex;align-items:center;gap:4px;background:var(--sf);color:var(--ac);box-shadow:-10px 0 10px var(--sf);flex:none}.rtab.addr svg{width:14px;height:14px}
 .opening.foreign{pointer-events:none;opacity:.85}
+.calc-res{display:grid;gap:6px;background:var(--ac-bg);border-radius:12px;padding:12px 14px}.calc-big{display:flex;align-items:baseline;gap:8px}.calc-big b{font-size:26px;font-weight:800}.calc-big span{font-weight:600}

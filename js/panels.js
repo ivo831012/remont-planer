@@ -1,13 +1,14 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282159';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282159';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282159';
-import { parseDims, parsePrice } from './model.js?v=2611282159';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282159';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282159';
-import { roleName } from './app.js?v=2611282159';
-import { ShopSearch } from './shopsearch.js?v=2611282159';
+import * as B from './backend.js?v=2611282333';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282333';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282333';
+import { parseDims, parsePrice } from './model.js?v=2611282333';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282333';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282333';
+import { roleName } from './app.js?v=2611282333';
+import { calcText } from './matcalc.js?v=2611282333';
+import { ShopSearch } from './shopsearch.js?v=2611282333';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -125,8 +126,13 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
       </div>
     </div>` : null}
 
+    ${it.calc && doc.rooms.find((r) => r.id === it.roomId) ? (() => { const t = calcText(it.calc, doc.rooms.find((r) => r.id === it.roomId)); const C = (p) => mut((d) => { const x = d.items.find((i) => i.id === it.id); x.calc = { ...x.calc, ...p }; });
+      return html`<div class="box"><div class="box-h">🧮 Изчислено от стаята</div><span class="mu" style="font-size:12.5px">${t.how} → по ${t.packTxt} = <b>${t.packs} ${t.unit}</b></span>
+        <div class="grid2"><label class="fld"><span>Фира</span><${NumIn} value=${it.calc.waste} disabled=${dis} min=${0} suf="%" onChange=${(v) => C({ waste: v })}/></label>
+        <label class="fld"><span>В един ${it.unit}</span><${NumIn} value=${it.calc.pack} disabled=${dis} min=${0.01} onChange=${(v) => C({ pack: v })}/></label></div>
+        ${canEdit ? html`<button class="link" style="justify-self:start;font-size:12.5px" onClick=${() => mut((d) => { const x = d.items.find((i) => i.id === it.id); x.qty = effQty(x, d); delete x.calc; })}>Въведи количеството ръчно</button>` : null}</div>`; })() : null}
     <div class="grid3">
-      <label class="fld"><span>Количество</span><${NumIn} value=${it.qtyAuto ? qty : it.qty} disabled=${dis || !!it.qtyAuto} min=${0} onChange=${(v) => P({ qty: v })}/></label>
+      <label class="fld"><span>Количество</span><${NumIn} value=${it.qtyAuto || it.calc ? qty : it.qty} disabled=${dis || !!it.qtyAuto || !!it.calc} min=${0} onChange=${(v) => P({ qty: v })}/></label>
       <label class="fld"><span>Мярка</span><select class="in" disabled=${dis} value=${it.unit} onChange=${(ev) => P({ unit: ev.target.value })}>${UNITS.map((u) => html`<option value=${u}>${u}</option>`)}</select></label>
       <label class="fld"><span>Категория</span><select class="in" disabled=${dis} value=${it.cat} onChange=${(ev) => P({ cat: ev.target.value })}>${CATS.map((c) => html`<option value=${c.id}>${c.name}</option>`)}</select></label>
     </div>
@@ -231,6 +237,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
       <label class="fld"><span>${room.slope ? 'Най-високо' : 'Височина'}</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
     </div>
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
+    ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>
@@ -452,7 +459,7 @@ function exportPdf(doc, calc, hp) {
 }
 
 // ---------------- Модални прозорци ----------------
-export function AddItemModal({ doc, room, onClose, onAdd, onKitchen }) {
+export function AddItemModal({ doc, room, onClose, onAdd, onKitchen, onCalc }) {
   const [p, setP] = useState({ name: '', cat: 'furniture', price: 0, w: 100, d: 60, h: 80, url: '', store: '', unit: 'бр', days: 7, placed: true, roomId: room ? room.id : '' });
   const [busy, setBusy] = useState(false);
   const [preset, setPreset] = useState(null);
@@ -478,6 +485,7 @@ export function AddItemModal({ doc, room, onClose, onAdd, onKitchen }) {
   };
   return html`<${Modal} title="Добави разход" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави</button>`}>
     ${onKitchen ? html`<button class="link" style="justify-self:start" onClick=${onKitchen}>🍳 Цяла кухня наведнъж (шкафове, плот, мивка, уреди)</button>` : null}
+    ${onCalc ? html`<button class="link" style="justify-self:start" onClick=${onCalc}>🧮 Изчисли колко материал трябва (плочки, ламинат, боя, лепило…)</button>` : null}
     <label class="fld"><span>Линк от магазин (по желание)</span><div class="copy"><input class="in" value=${p.url} placeholder="Постави линк към продукта" onInput=${(e) => S({ url: e.target.value.trim() })} onPaste=${() => setTimeout(grab, 50)}/>
       <button class="btn" onClick=${grab} disabled=${busy || !p.url}>${busy ? 'Чета…' : 'Вземи'}</button></div></label>
     <button class="link" style="justify-self:start" onClick=${() => setShops(!shops)}>🔎 ${shops ? 'Скрий търсенето в магазините' : 'Не знаеш къде? Търси по размер в магазините'}</button>
