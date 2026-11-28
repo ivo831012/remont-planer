@@ -12,8 +12,10 @@ export const CATS = [
   { id: 'transport', name: 'Транспорт', color: '#9A8A6E' },
   { id: 'other', name: 'Други', color: '#B8C2BA' },
 ];
-export const catName = (id) => (CATS.find((c) => c.id === id) || CATS[4]).name;
-export const catColor = (id) => (CATS.find((c) => c.id === id) || CATS[4]).color;
+export const catName = (id) => (CATS.find((c) => c.id === id) || CATS[CATS.length - 1]).name;
+export const catColor = (id) => (CATS.find((c) => c.id === id) || CATS[CATS.length - 1]).color;
+// всеки разход принадлежи на категория; непознатите/празните отиват в „Други“
+export const catOf = (it) => (CATS.some((c) => c.id === it.cat) ? it.cat : 'other');
 
 export const STATUSES = [
   { id: 'idea', name: 'Идея', cls: 'mu' },
@@ -254,7 +256,7 @@ export function computeAll(doc) {
   for (const it of doc.items) {
     const t = itemTotal(it, doc);
     items += t;
-    byCat[it.cat] = (byCat[it.cat] || 0) + t;
+    byCat[catOf(it)] = (byCat[catOf(it)] || 0) + t;
   }
   let work = 0, paid = 0;
   for (const c of doc.contractors || []) {

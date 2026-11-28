@@ -384,3 +384,14 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .roofwin{fill:#8fb8d8;fill-opacity:.35;stroke:#5f8fb5;stroke-width:2;stroke-dasharray:5 3}
 .plan .pass-l{stroke:var(--wall);stroke-width:2}
 .shop-l{display:flex;flex-wrap:wrap;gap:6px}.shop-l a.btn{text-decoration:none}.shop-l a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+.bud-top{display:flex;gap:22px;flex-wrap:wrap}.bud-top div{display:grid}.bud-top .mu{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.bud-top b{font-size:22px;font-weight:800}
+.bud-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--sf2)}.bud-bar i{display:block;height:100%}
+.bud-list{display:grid;gap:6px}
+.bud-g{border:1px solid var(--ln);border-radius:12px;background:var(--sf);overflow:hidden}
+.bud-h,.bud-r{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.bud-h{padding:10px 12px 6px}.bud-h b{font-size:15px;white-space:nowrap}.bud-h .dot{width:11px;height:11px;border-radius:50%;flex:none}
+.bud-n{flex:1;min-width:0;display:grid;font-weight:600}.bud-n small{font-weight:400;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chev{color:var(--mu);width:12px}
+.bud-pb{height:4px;margin:0 12px 10px;background:var(--sf2);border-radius:2px;overflow:hidden}.bud-pb i{display:block;height:100%}
+.bud-rows{border-top:1px solid var(--ln);background:var(--sf2)}
+.bud-r{padding:8px 12px 8px 33px;border-bottom:1px solid var(--ln)}.bud-r:last-child{border-bottom:0}.bud-r:hover{background:var(--ac-bg)}.bud-r .num{white-space:nowrap;font-weight:600}

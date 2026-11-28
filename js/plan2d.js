@@ -1,8 +1,8 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611281936';
-import { imageColor } from './imgcolor.js?v=2611281936';
-import { I } from './ui.js?v=2611281936';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611281948';
+import { imageColor } from './imgcolor.js?v=2611281948';
+import { I } from './ui.js?v=2611281948';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
