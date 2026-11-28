@@ -1,12 +1,12 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js';
-import { parseDims, parsePrice } from './model.js';
-import { bookmarkletHref } from './bookmarklet.js';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls } from './model.js';
-import { roleName } from './app.js';
+import * as B from './backend.js?v=2611281852';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281852';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281852';
+import { parseDims, parsePrice } from './model.js?v=2611281852';
+import { bookmarkletHref } from './bookmarklet.js?v=2611281852';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls } from './model.js?v=2611281852';
+import { roleName } from './app.js?v=2611281852';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
 

@@ -1,8 +1,8 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf } from './model.js';
-import { buildModel, guessKind, imageColor } from './models3d.js';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf } from './model.js?v=2611281852';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611281852';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';

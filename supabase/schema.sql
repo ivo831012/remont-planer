@@ -129,8 +129,10 @@ create policy l_all on public.share_links for all to authenticated using (is_own
 drop policy if exists c_select on public.comments;
 drop policy if exists c_insert on public.comments;
 drop policy if exists c_delete on public.comments;
-create policy c_select on public.comments for select to authenticated using (can_access(project_id));
-create policy c_insert on public.comments for insert to authenticated with check (user_id = auth.uid() and can_comment(project_id));
+create policy c_select on public.comments for select to authenticated
+  using (exists(select 1 from public.projects p where p.id = project_id and p.owner = auth.uid()) or can_access(project_id));
+create policy c_insert on public.comments for insert to authenticated
+  with check (user_id = auth.uid() and (exists(select 1 from public.projects p where p.id = project_id and p.owner = auth.uid()) or can_comment(project_id)));
 create policy c_delete on public.comments for delete to authenticated using (user_id = auth.uid() or is_owner(project_id));
 
 -- ===== Функции, които приложението вика =====

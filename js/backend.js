@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
-import { uid } from './model.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611281852';
+import { uid } from './model.js?v=2611281852';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
@@ -40,6 +40,19 @@ export async function resetPassword(email) { chk(await sb.auth.resetPasswordForE
 export async function setPassword(password) { chk(await sb.auth.updateUser({ password })); }
 export async function signOut() { if (cloud) await sb.auth.signOut(); }
 
+// Защо базата отказа запис: изтекла сесия, липсващи права или изтрит проект
+async function whyDenied(pid, what) {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return 'Излязъл си от акаунта. Влез отново, промените ти са пазени на това устройство.';
+  const { data: u, error: ue } = await sb.auth.getUser();
+  if (ue || !u || !u.user) return 'Сесията изтече. Презареди страницата и влез отново.';
+  const { data: l } = await sb.rpc('list_my_projects');
+  const m = (l || []).find((p) => p.id === pid);
+  if (!m) return 'Този проект вече не е твой или е изтрит.';
+  if (m.role !== 'owner' && m.role !== 'editor' && !(what === 'да коментираш' && m.role === 'commenter')) return `Нямаш права ${what} в този проект.`;
+  return `Базата отказа (роля ${m.role}). Пусни отново файла supabase/fix-policies.sql в Supabase → SQL Editor.`;
+}
+
 // ---------- Проекти ----------
 export async function listProjects() {
   if (!cloud) return LS.get('rp.list', []).map((p) => ({ ...p, role: 'owner' }));
@@ -58,6 +71,8 @@ export async function createProject(doc) {
   return d.id;
 }
 
+// незаписани промени от отказан запис (пазят се на устройството)
+export function takeUnsaved(id) { try { const v = localStorage.getItem('rp.unsaved.' + id); return v ? JSON.parse(v) : null; } catch { return null; } }
 export async function loadProject(id, hidePrices) {
   if (!cloud) { const doc = LS.get('rp.p.' + id, null); if (!doc) throw new Error('Проектът не е намерен.'); return { doc, updated_at: null }; }
   if (hidePrices) { const d = chk(await sb.rpc('get_project_view', { pid: id })); return { doc: d, updated_at: null }; }
@@ -72,8 +87,10 @@ export async function saveProject(id, doc) {
     if (e) { e.name = doc.name; e.updated_at = new Date().toISOString(); LS.set('rp.list', list); }
     return null;
   }
-  const d = chk(await sb.from('projects').update({ name: doc.name, data: doc }).eq('id', id).select('updated_at').single());
-  return d.updated_at;
+  const d = chk(await sb.from('projects').update({ name: doc.name, data: doc }).eq('id', id).select('updated_at'));
+  if (!d || !d.length) { try { localStorage.setItem('rp.unsaved.' + id, JSON.stringify(doc)); } catch {} throw new Error(await whyDenied(id, 'да променяш')); }
+  try { localStorage.removeItem('rp.unsaved.' + id); } catch {}
+  return d[0].updated_at;
 }
 
 export async function deleteProject(id) {
@@ -109,7 +126,8 @@ export async function listComments(pid) {
 }
 export async function addComment(pid, item_id, body, author_name) {
   if (!cloud) { const l = LS.get('rp.c.' + pid, []); l.push({ id: uid(), item_id, body, author_name: 'Аз', created_at: new Date().toISOString(), mine: true }); LS.set('rp.c.' + pid, l); return; }
-  chk(await sb.from('comments').insert({ project_id: pid, item_id, body, author_name }));
+  const { error } = await sb.from('comments').insert({ project_id: pid, item_id, body, author_name });
+  if (error) throw new Error(/row-level security/i.test(error.message) ? await whyDenied(pid, 'да коментираш') : errMsg(error));
 }
 export async function deleteComment(pid, id) {
   if (!cloud) { LS.set('rp.c.' + pid, LS.get('rp.c.' + pid, []).filter((c) => c.id !== id)); return; }

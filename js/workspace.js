@@ -1,13 +1,13 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js';
-import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js';
-import { Plan2D } from './plan2d.js';
-import { ImportModal } from './importplan.js';
-import { Overview } from './overview.js';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js';
-import { go, toggleTheme, roleName } from './app.js';
+import * as B from './backend.js?v=2611281852';
+import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611281852';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611281852';
+import { Plan2D } from './plan2d.js?v=2611281852';
+import { ImportModal } from './importplan.js?v=2611281852';
+import { Overview } from './overview.js?v=2611281852';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611281852';
+import { go, toggleTheme, roleName } from './app.js?v=2611281852';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -38,7 +38,9 @@ export function Workspace({ pid, user }) {
           if (!m) throw new Error('Нямаш достъп до този проект или той е изтрит.');
           role = m.role; hide = m.hide_prices;
         }
-        const { doc } = await B.loadProject(pid, hide);
+        let { doc } = await B.loadProject(pid, hide);
+        const un = (role === 'owner' || role === 'editor') && B.takeUnsaved(pid);
+        if (un) { doc = un; pending.current = un; saveT.current = setTimeout(() => flush(), 1500); toast('Върнах промените, които не се бяха записали. Записвам ги сега.', 4500); }
         setMeta({ role, hide }); setDoc(doc); setRoomId(doc.rooms[0] && doc.rooms[0].id); if (doc.rooms.length > 1) setMode('all');
         B.listComments(pid).then(setComments).catch(() => {});
         off = B.subscribeProject(pid, async (row, what) => {
@@ -302,9 +304,9 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { setErr('3D изгледът не се поддържа на това устройство.'); } });
+    import('./view3d.js?v=2611281852').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
-  useEffect(() => { if (inst.current) { inst.current.update(doc, room, lastRoom.current !== room.id); lastRoom.current = room.id; } }, [doc, room]);
+  useEffect(() => { if (inst.current) { try { inst.current.update(doc, room, lastRoom.current !== room.id); } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } lastRoom.current = room.id; } }, [doc, room]);
   return err ? html`<div class="empty">${err}</div>` : html`<div class="view3d" ref=${ref}></div>`;
 }
