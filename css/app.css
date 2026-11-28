@@ -413,3 +413,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .nbr-fur{fill:none;stroke:var(--mu);stroke-width:1px;vector-effect:non-scaling-stroke}
 .nbr-name{fill:var(--fg);font-weight:700;text-anchor:middle;dominant-baseline:middle}
 .plan.editing .myroom .floor{cursor:move}
+.rtab.addr{position:sticky;right:0;display:inline-flex;align-items:center;gap:4px;background:var(--sf);color:var(--ac);box-shadow:-10px 0 10px var(--sf);flex:none}.rtab.addr svg{width:14px;height:14px}

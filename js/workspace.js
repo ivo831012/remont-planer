@@ -1,16 +1,17 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282059';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282059';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282059';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282059';
-import { Plan2D } from './plan2d.js?v=2611282059';
-import { ImportModal } from './importplan.js?v=2611282059';
-import { KitchenModal } from './kitchen.js?v=2611282059';
-import { Overview } from './overview.js?v=2611282059';
-import { BudgetModal } from './budget.js?v=2611282059';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282059';
-import { go, toggleTheme, roleName } from './app.js?v=2611282059';
+import * as B from './backend.js?v=2611282129';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282129';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282129';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282129';
+import { AddRoomModal } from './addroom.js?v=2611282129';
+import { Plan2D } from './plan2d.js?v=2611282129';
+import { ImportModal } from './importplan.js?v=2611282129';
+import { KitchenModal } from './kitchen.js?v=2611282129';
+import { Overview } from './overview.js?v=2611282129';
+import { BudgetModal } from './budget.js?v=2611282129';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282129';
+import { go, toggleTheme, roleName } from './app.js?v=2611282129';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -134,7 +135,12 @@ export function Workspace({ pid, user }) {
   const addItems = (arr) => { const ids = arr.map(() => uid()); mut((d) => { arr.forEach((p, i) => d.items.push(newItem({ ...p, id: ids[i], roomId: 'roomId' in p ? p.roomId : room.id }))); }); if (arr.some((p) => p.roomId === '')) setScope('all'); setSelId(ids[0]); setTab('details'); if (narrow) setSheet(true); };
   const patchRoom = (p) => mut((d) => { Object.assign(d.rooms.find((r) => r.id === room.id), p); });
   const patchOpening = (kind, id, p) => mut((d) => { const r = d.rooms.find((r) => r.id === room.id); Object.assign(r[kind].find((o) => o.id === id), p); });
-  const addRoom = () => { const r = newRoom(`Стая ${doc.rooms.length + 1}`); mut((d) => d.rooms.push(r)); setRoomId(r.id); setSelId('room'); setTab('details'); if (narrow) setSheet(true); };
+  const addRoom = () => setModal('addroom');
+  const addRoomAt = (r, lay, x, y) => {
+    mut((d) => { d.rooms.forEach((z) => { const p = lay[z.id]; if (p) { z.planX = p.x; z.planY = p.y; } }); d.rooms.push({ ...r, planX: x, planY: y }); });
+    setModal(null); setRoomId(r.id); setMode('2d'); setSelId('room'); setTab('details'); if (narrow) setSheet(true);
+    toast(`Добавих „${r.name}“. С „Промени формата“ можеш да я оформиш и наместиш.`, 4500);
+  };
   const moveRooms = (all) => mut((d) => { d.rooms.forEach((r) => { const p = all[r.id]; if (p) { r.planX = p.x; r.planY = p.y; } }); });
   const openRoom = (id) => { setRoomId(id); setSelId(null); setMode('2d'); };
   const addRoomsFromImport = (list) => {
@@ -206,6 +212,7 @@ export function Workspace({ pid, user }) {
   const Stage = html`<section class="stage">
     <div class="stage-h">
       <div class="seg">${doc.rooms.length > 1 ? html`<button class=${mode === 'all' ? 'on' : ''} onClick=${() => setMode('all')} title="Целият имот">${I.plan()} Всички стаи</button>` : null}<button class=${mode === '2d' ? 'on' : ''} onClick=${() => setMode('2d')}>2D план</button><button class=${mode === '3d' ? 'on' : ''} onClick=${() => setMode('3d')}>${I.cube()} 3D</button></div>
+      ${canEdit && mode === 'all' ? html`<button class="btn sm" onClick=${addRoom}>${I.plus()} Нова стая</button>` : null}
 
       <span class="grow"></span>
       ${mode === 'all' ? html`<span class="mu" style="font-size:12.5px">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()} · мрежа 10 см</span>` : null}
@@ -236,7 +243,7 @@ export function Workspace({ pid, user }) {
       </button>
       <nav class="rooms" aria-label="Стаи">
         ${doc.rooms.map((r) => html`<button class=${'rtab' + (r.id === room?.id ? ' on' : '')} onClick=${() => { setRoomId(r.id); setSelId(null); if (mode === 'all') setMode('2d'); }}>${r.name}<small>${num(roomArea(r), 1)}</small></button>`)}
-        ${canEdit ? html`<button class="rtab" onClick=${addRoom} aria-label="Добави стая">+ Стая</button>` : null}
+        ${canEdit ? html`<button class="rtab addr" onClick=${addRoom} aria-label="Добави стая">${I.plus()} Стая</button>` : null}
       </nav>
       <div class="top-actions">
         ${canEdit ? html`<span class="undo-g"><button class="btn" onClick=${undo} disabled=${!hist.current.length} title="Отмени последната промяна (Ctrl+Z)" aria-label="Отмени"><span class="ur">↶</span><span class="lbl">Отмени</span></button><button class="btn" onClick=${redo} disabled=${!future.current.length} title="Върни отменената промяна (Ctrl+Y)" aria-label="Върни"><span class="ur">↷</span><span class="lbl">Върни</span></button></span>` : null}
@@ -300,6 +307,7 @@ export function Workspace({ pid, user }) {
     ${modal === 'budget' ? html`<${BudgetModal} doc=${doc} onClose=${() => setModal(null)} onEditBudget=${canEdit ? () => setModal('settings') : null}
       onOpenItem=${(id) => { const it = doc.items.find((i) => i.id === id); setModal(null); if (!it) return; if (it.roomId) { setRoomId(it.roomId); if (mode === 'all') setMode('2d'); } select(it.id); }}
       onOpenCrew=${() => { setModal(null); setTab('crew'); if (narrow) setView('more'); }}/>` : null}
+    ${modal === 'addroom' ? html`<${AddRoomModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${addRoomAt} onImport=${() => setModal('import')}/>` : null}
     ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
     ${modal === 'share' ? html`<${ShareModal} pid=${pid} doc=${doc} onClose=${() => setModal(null)}/>` : null}
     ${modal === 'settings' ? html`<${SettingsModal} doc=${doc} mut=${mut} isOwner=${meta.role === 'owner'} onDelete=${async () => { await B.deleteProject(pid); pending.current = null; go('#/'); }} onClose=${() => setModal(null)}/>` : null}
@@ -318,7 +326,7 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611282059').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611282129').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
