@@ -1,11 +1,11 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners } from './model.js?v=2611282356';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611282356';
-import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611282356';
-import { layoutRooms, seg } from './overview.js?v=2611282356';
-import { imageColor } from './imgcolor.js?v=2611282356';
-import { I, NumIn } from './ui.js?v=2611282356';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall } from './model.js?v=2611282359';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611282359';
+import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611282359';
+import { layoutRooms, seg } from './overview.js?v=2611282359';
+import { imageColor } from './imgcolor.js?v=2611282359';
+import { I, NumIn } from './ui.js?v=2611282359';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -327,6 +327,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     <g class="myroom" transform=${mv ? `translate(${mv.dx},${mv.dy})` : ''}>
     <defs><clipPath id=${'clip-' + room.id}><polygon points=${poly}/></clipPath></defs>
     <polygon class="wall" points=${poly} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
+    ${room.terrace ? roomWalls(room).filter((W) => isTerraceWall(room, W.key)).map((W) => html`<polygon class=${room.terrace.glazed ? 'terr-glz' : 'terr-rail'} points=${rectPoly(W, 0, W.len, -T + 2, -2)}/>`) : null}
     <polygon class="floor" points=${poly}/>
     ${fin.floor ? html`<defs>${finPattern('fin-' + room.id, fin.floor, colOf(fin.floor))}</defs><polygon points=${poly} fill=${`url(#fin-${room.id})`} opacity="0.9"/>` : null}
     <g opacity=${fin.floor ? 0.3 : 1} clip-path=${`url(#clip-${room.id})`}>${grid}</g>

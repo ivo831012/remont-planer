@@ -1,15 +1,17 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282356';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282356';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282356';
-import { parseDims, parsePrice } from './model.js?v=2611282356';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282356';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282356';
-import { roleName } from './app.js?v=2611282356';
-import { calcText } from './matcalc.js?v=2611282356';
-import { ShopSearch } from './shopsearch.js?v=2611282356';
-import { printShopping } from './printout.js?v=2611282356';
+import * as B from './backend.js?v=2611282359';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282359';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282359';
+import { parseDims, parsePrice } from './model.js?v=2611282359';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282359';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282359';
+import { roleName } from './app.js?v=2611282359';
+import { sharedWall } from './fitrooms.js?v=2611282359';
+import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611282359';
+import { calcText } from './matcalc.js?v=2611282359';
+import { ShopSearch } from './shopsearch.js?v=2611282359';
+import { printShopping } from './printout.js?v=2611282359';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -241,6 +243,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
+    <${TerraceBox} doc=${doc} room=${room} patchRoom=${patchRoom} mut=${mut} dis=${dis} canEdit=${canEdit} m=${m} hp=${hp}/>
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>
       ${room.slope ? html`
@@ -293,6 +296,34 @@ function OpeningDetails({ room, selId, mut, canEdit, select }) {
     ${kind === 'doors' && !op.open ? html`<label class="fld"><span>Отваря се</span><div class="chips"><button class=${'chip' + (!op.out ? ' on' : '')} disabled=${dis} onClick=${() => P({ out: false })}>навътре към стаята</button><button class=${'chip' + (op.out ? ' on' : '')} disabled=${dis} onClick=${() => P({ out: true })}>навън</button></div></label>` : null}
     <div class="actions"><button class="btn sm" onClick=${() => select('room')}>${I.back()} Към стаята</button>
       ${canEdit ? html`<button class="btn sm danger" onClick=${() => { mut((d) => { const r = d.rooms.find((r) => r.id === room.id); r[kind] = r[kind].filter((o) => o.id !== id); }); select('room'); }}>${I.trash()} Махни</button>` : null}</div>`;
+}
+
+// ---------------- Тераса / балкон ----------------
+function TerraceBox({ doc, room, patchRoom, mut, dis, canEdit, m, hp }) {
+  const t = room.terrace;
+  const toggle = () => {
+    if (t) return patchRoom({ terrace: null });
+    const ws = roomWalls(room), free = ws.filter((w) => !sharedWall(doc, room, w.key).length).map((w) => w.key);
+    const hasNb = free.length < ws.length;
+    patchRoom({ terrace: { glazed: false, rail: TERRACE_RAIL, walls: hasNb ? free : [longestWalls(room)[0].key] } });
+  };
+  const set = (p) => patchRoom({ terrace: { ...t, ...p } });
+  const has = (k) => doc.items.some((i) => i.roomId === room.id && i.qtyAuto === k);
+  const addCost = (k) => mut((d) => { d.items.push(newItem(k === 'glazing'
+    ? { roomId: room.id, cat: 'joinery', name: 'Остъкляване на ' + room.name.toLowerCase(), unit: 'м²', qtyAuto: 'glazing', price: 160, placed: false, days: 21 }
+    : { roomId: room.id, cat: 'joinery', name: 'Парапет · ' + room.name, unit: 'м', qtyAuto: 'rail', price: 120, placed: false, days: 14 })); });
+  return html`<div class="box"><div class="box-h">Тераса или балкон<button class=${'sw' + (t ? ' on' : '')} disabled=${dis} aria-label="Тераса" onClick=${toggle}></button></div>
+    ${t ? html`
+      <div class="chips"><button class=${'chip' + (!t.glazed ? ' on' : '')} disabled=${dis} onClick=${() => set({ glazed: false })}>☀️ Отворена</button><button class=${'chip' + (t.glazed ? ' on' : '')} disabled=${dis} onClick=${() => set({ glazed: true })}>🪟 Остъклена</button></div>
+      <div class="fld"><span>Външни стени (${t.glazed ? 'парапет и стъкла' : 'парапет'})</span><div class="chips">${roomWalls(room).map((w) => { const on = (t.walls || []).includes(w.key);
+        return html`<button class=${'chip' + (on ? ' on' : '')} disabled=${dis} onClick=${() => set({ walls: on ? t.walls.filter((k) => k !== w.key) : [...(t.walls || []), w.key] })}>${wallName(w.key)} · ${num(w.len / 100, 2)} м</button>`; })}</div></div>
+      <label class="fld" style="max-width:200px"><span>Височина на парапета</span><${NumIn} value=${t.rail || TERRACE_RAIL} disabled=${dis} min=${40} suf="см" onChange=${(v) => set({ rail: v })}/></label>
+      <span class="mu" style="font-size:12.5px">${t.glazed ? `Остъкляване: ${num(glazingArea(room), 1)} м² (от парапета до тавана).` : 'Отворена: без таван, с парапет и небе в 3D.'} Парапет: ${num(railLength(room), 1)} м.</span>
+      ${canEdit && !hp ? html`<div class="row" style="gap:6px;flex-wrap:wrap">
+        ${t.glazed && !has('glazing') ? html`<button class="btn sm" onClick=${() => addCost('glazing')}>${I.plus()} Остъкляването в разходите</button>` : null}
+        ${!has('rail') ? html`<button class="btn sm" onClick=${() => addCost('rail')}>${I.plus()} Парапета в разходите</button>` : null}</div>
+        ${has('glazing') || has('rail') ? html`<span class="mu" style="font-size:12px">Количеството в разходите се преизчислява само, ако промениш стените или височината. Цената за м² / м я смени в позицията.</span>` : null}` : null}` : html`<span class="mu" style="font-size:12.5px">Избери външните стени: те стават парапет (отворена тераса) или стъкла (остъклена).</span>`}
+  </div>`;
 }
 
 // ---------------- График ----------------

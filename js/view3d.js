@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282356';
-import { foreignOps } from './fitrooms.js?v=2611282356';
-import { layoutRooms } from './overview.js?v=2611282356';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282356';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL } from './model.js?v=2611282359';
+import { foreignOps } from './fitrooms.js?v=2611282359';
+import { layoutRooms } from './overview.js?v=2611282359';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282359';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
@@ -138,12 +138,13 @@ export function mount3D(el, doc, room, opts = {}) {
       m.userData.wo = wl.o; m.userData.wn = wl.n; group.add(m);
     };
     // таван: в разходката е затворен; при скосен таван горният ръб на стените следва скоса
-    if (walk) {
+    const openSky = room.terrace && !room.terrace.glazed;
+    if (walk && !openSky) {
       const c = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: dark ? 0x4a504c : 0xfbfaf7, roughness: 0.95, side: THREE.DoubleSide }));
       c.rotation.x = -Math.PI / 2; c.position.y = H; group.add(c);
     }
     // топла лампа на тавана в средата на стаята
-    if (lamps < 8) {
+    if (lamps < 8 && !openSky) {
       lamps++;
       const L = new THREE.PointLight(0xffd9b0, H * H * (walk ? 1.1 : 0.7), 0, 2);
       L.position.set(room.w / 2, Math.min(H, ceilAt(room, room.w / 2, room.d / 2)) - 25, room.d / 2); group.add(L);
@@ -167,7 +168,27 @@ export function mount3D(el, doc, room, opts = {}) {
       if (h0 === 0 && !mat) piece(wl, Math.max(0, t), Math.min(wl.len, t + w), 0, 8, 0, 1.6, trim, false);
       return m;
     };
+    const metal = new THREE.MeshStandardMaterial({ color: dark ? 0x9aa0a4 : 0x5d6266, roughness: 0.35, metalness: 0.8 });
     for (const wl of roomWalls(room)) {
+      // тераса: външната стена е парапет (и стъкла до тавана, ако е остъклена)
+      if (isTerraceWall(room, wl.key)) {
+        const rail = Number(room.terrace.rail) || TERRACE_RAIL, t0 = -(wl.ext[0] ? T : 0), t1 = wl.len + (wl.ext[1] ? T : 0), L = t1 - t0, mid = -T / 2;
+        if (room.terrace.glazed) {
+          box(wl, t0, L, 0, rail);
+          const gl = box(wl, t0, L, rail, H, glass, 2); if (gl) gl.castShadow = false;
+          const n = Math.max(1, Math.round(L / 100)), f = 5;
+          for (let k = 0; k <= n; k++) { const x = t0 + (L * k) / n; piece(wl, Math.max(t0, x - f / 2), Math.min(t1, x + f / 2), rail, H - 1, mid - 3, mid + 3, trim); }
+          piece(wl, t0, t1, rail, rail + f, mid - 3, mid + 3, trim); piece(wl, t0, t1, H - f - 1, H - 1, mid - 3, mid + 3, trim);
+          piece(wl, t0, t1, rail - 3, rail, mid, 4, sillMat);
+        } else {
+          box(wl, t0, L, 0, 12);
+          const gl = box(wl, t0, L, 12, rail - 4, glass, 2); if (gl) gl.castShadow = false;
+          piece(wl, t0, t1, rail - 5, rail, mid - 3, mid + 3, metal);
+          const n = Math.max(1, Math.round(L / 120));
+          for (let k = 0; k <= n; k++) { const x = t0 + (L * k) / n; piece(wl, Math.max(t0, x - 2), Math.min(t1, x + 2), 12, rail - 5, mid - 2, mid + 2, metal); }
+        }
+        continue;
+      }
       const mine = (d) => wallOf(room, d.wall).key === wl.key;
       const ops = [...(room.doors || []).filter(mine).map((d) => ({ ...d, lo: 0, hi: d.open ? Number(d.h) || 210 : 205 })),
         ...(room.windows || []).filter(mine).map((d) => ({ ...d, lo: 90, hi: 230, glass: true })),

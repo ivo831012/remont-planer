@@ -166,6 +166,8 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .grid2{stroke:var(--plan-grid2);stroke-width:1}
 .plan .floor{fill:var(--plan-bg)}
 .plan .wall{fill:var(--wall);stroke:var(--wall)}
+.plan .terr-rail{fill:var(--plan-bg,#fff);stroke:var(--mu);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.plan .terr-glz{fill:#cfe3f1;stroke:#5E8FB0;stroke-width:1.5;vector-effect:non-scaling-stroke}
 .plan .win{fill:var(--plan-bg);stroke:var(--wall);stroke-width:2}
 .plan .win-l{stroke:#7FA8C9;stroke-width:3}
 .plan .door-gap{fill:var(--plan-bg)}

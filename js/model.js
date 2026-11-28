@@ -181,6 +181,7 @@ export function usableArea(r, minH = 150) {
 export function wallArea(r) {
   let tot = 0;
   for (const w of roomWalls(r)) { // височината по стената може да се мени при скосен таван
+    if (isTerraceWall(r, w.key)) continue; // парапет/остъкляване, не стена за боядисване
     const N = r.slope ? 16 : 1;
     for (let i = 0; i < N; i++) {
       const t0 = (w.len * i) / N, t1 = (w.len * (i + 1)) / N, at = (t) => ceilAt(r, w.o[0] + w.a[0] * t + w.n[0], w.o[1] + w.a[1] * t + w.n[1]);
@@ -235,11 +236,23 @@ export function calcNeed(c, r) {
   return { base, amount, packs: Math.max(0, Math.ceil(amount / Math.max(0.01, Number(c.pack) || 1) - 1e-9)) };
 }
 
+// Тераса/балкон: room.terrace = { glazed, walls: [ключове на външните стени], rail: височина на парапета }
+export const TERRACE_RAIL = 100;
+export function isTerraceWall(r, key) { return !!(r.terrace && (r.terrace.walls || []).includes(key)); }
+export function glazingArea(r) {
+  if (!r.terrace || !r.terrace.glazed) return 0;
+  const H = Number(r.h) || 260, rail = Number(r.terrace.rail) || TERRACE_RAIL;
+  return roomWalls(r).filter((w) => isTerraceWall(r, w.key)).reduce((s, w) => s + w.len * Math.max(0, H - rail), 0) / 10000;
+}
+export function railLength(r) { return r.terrace ? roomWalls(r).filter((w) => isTerraceWall(r, w.key)).reduce((s, w) => s + w.len, 0) / 100 : 0; }
+
 export function effQty(it, doc) {
   if (it.calc) { const r = doc.rooms.find((x) => x.id === it.roomId); if (r) return calcNeed(it.calc, r).packs; }
   if (it.qtyAuto) {
     const r = doc.rooms.find((x) => x.id === it.roomId);
     if (r) {
+      if (it.qtyAuto === 'glazing') return Math.round(glazingArea(r) * 10) / 10;
+      if (it.qtyAuto === 'rail') return Math.round(railLength(r) * 10) / 10;
       const base = it.qtyAuto === 'walls' ? wallArea(r) : roomArea(r);
       return Math.ceil(base * 1.1 * 10) / 10; // +10% фира
     }
