@@ -1,7 +1,7 @@
 // Кухня наведнъж: долен и горен ред шкафове по стените (права, Г, П, с остров), плот и уреди.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn, toast } from './ui.js?v=2611281948';
-import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611281948';
+import { Modal, NumIn, toast } from './ui.js?v=2611281954';
+import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611281954';
 
 const LAYOUTS = [['line', 'Права'], ['L', 'Г-образна'], ['U', 'П-образна'], ['island', 'Права с остров']];
 const APPS = [
@@ -59,7 +59,28 @@ export function buildKitchen(room, o) {
   };
   runOn(M, mA, mB);
   for (const S of sides) { const e = cornerEnd(S, M); runOn(S, e === 0 ? D : 0, e === 0 ? S.len : S.len - D); }
-  let total = 0;
+  // ъглите: при „ъглов шкаф“ основният ред отстъпва квадрата в ъгъла за ъгловия шкаф; иначе основният ред минава през ъгъла
+  // и страничният се долепя до него (застъпване). Горните редове винаги се срещат в ъгъла без дупка.
+  const mainRun = runs.find((r) => r.W === M);
+  for (const r of runs) { r.ua = r.a; r.ub = r.b; }
+  const corners = [];
+  for (const S of sides) {
+    const sRun = runs.find((r) => r.W === S); if (!mainRun || !sRun) continue;
+    const eM = cornerEnd(M, S), eS = cornerEnd(S, M);
+    const mOk = eM === 0 ? mainRun.a <= 1 : mainRun.b >= M.len - 1, sOk = eS === 0 ? sRun.a <= D + 1 : sRun.b >= S.len - D - 1;
+    if (!mOk || !sOk) continue;
+    corners.push({ eM });
+    if (eS === 0) sRun.ua = 35; else sRun.ub = S.len - 35;
+    if (o.corner) { if (eM === 0) { mainRun.a = D; mainRun.ua = 35; } else { mainRun.b = M.len - D; mainRun.ub = M.len - 35; } }
+  }
+  let total = 0, cn = 0;
+  for (const c of corners) {
+    if (!o.corner) continue; cn++;
+    const t0 = c.eM === 0 ? 0 : M.len - D;
+    items.push({ ...base, cat: 'furniture', kind: 'kitchen', name: `Ъглов долен шкаф${corners.length > 1 ? ' ' + cn : ''}`, unit: 'бр', qty: 1, price: o.cornerLower, ...onWall(M, t0, t0 + D, 0, D), h: 90 });
+    total += D;
+    if (o.upper) { const u0 = c.eM === 0 ? 0 : M.len - 35; items.push({ ...base, cat: 'furniture', kind: 'upper', name: `Ъглов горен шкаф${corners.length > 1 ? ' ' + cn : ''}`, unit: 'бр', qty: 1, price: o.cornerUpper, ...onWall(M, u0, u0 + 35, 0, 35), h: 70, z: 145 }); }
+  }
   runs.forEach((r, k) => {
     items.push({ ...base, cat: 'furniture', kind: 'kitchen', name: `Долни шкафове${runs.length > 1 ? ' ' + (k + 1) : ''}`, unit: 'м', qty: Math.round(r.b - r.a) / 100, price: o.lower, ...onWall(r.W, r.a, r.b, 0, D), h: 90 });
     total += r.b - r.a;
@@ -78,7 +99,7 @@ export function buildKitchen(room, o) {
     let n = 0;
     for (const r of runs) {
       const holes = winHoles(r.W); if (o.apps.hood && r === main) { const c = hobT ?? r.a + (r.b - r.a) * 0.74; holes.push([c - 32, c + 32]); }
-      for (const [a, b] of minus(r.a, r.b, holes)) { n++; items.push({ ...base, cat: 'furniture', kind: 'upper', name: `Горни шкафове ${n}`, unit: 'м', qty: Math.round(b - a) / 100, price: o.upperPrice, ...onWall(r.W, a, b, 0, 35), h: 70, z: 145 }); }
+      for (const [a, b] of minus(r.ua ?? r.a, r.ub ?? r.b, holes)) { n++; items.push({ ...base, cat: 'furniture', kind: 'upper', name: `Горни шкафове ${n}`, unit: 'м', qty: Math.round(b - a) / 100, price: o.upperPrice, ...onWall(r.W, a, b, 0, 35), h: 70, z: 145 }); }
     }
   }
   if (o.layout === 'island') {
@@ -99,7 +120,7 @@ export function KitchenModal({ doc, room, onClose, onApply }) {
   const best = walls.slice().sort((a, b) => (hasDoor(a) - hasDoor(b)) || b.len - a.len)[0];
   const all = roomWalls(room), bi = best ? all.findIndex((w) => w.key === best.key) : 0;
   const side0 = best && hasDoor(all[(bi + 1) % all.length]) && !hasDoor(all[(bi + all.length - 1) % all.length]) ? 'prev' : 'next';
-  const [o, setO] = useState({ layout: 'L', wall: best ? best.key : '', side: side0, depth: 60, lower: 350, upper: true, upperPrice: 250, top: 80,
+  const [o, setO] = useState({ corner: true, cornerLower: 280, cornerUpper: 160, layout: 'L', wall: best ? best.key : '', side: side0, depth: 60, lower: 350, upper: true, upperPrice: 250, top: 80,
     apps: Object.fromEntries(APPS.map(([k, , p]) => [k, k === 'micro' ? 0 : p])) });
   const S = (p) => setO((x) => ({ ...x, ...p }));
   const old = doc.items.filter((i) => i.roomId === room.id && i.group === 'kitchen').length;
@@ -109,6 +130,8 @@ export function KitchenModal({ doc, room, onClose, onApply }) {
     <div class="chips">${LAYOUTS.map(([k, n]) => html`<button class=${'chip' + (o.layout === k ? ' on' : '')} onClick=${() => S({ layout: k })}>${n}</button>`)}</div>
     <label class="fld"><span>${o.layout === 'U' ? 'Средната стена' : 'Основната стена'}</span><select class="in" value=${o.wall} onChange=${(e) => S({ wall: e.target.value })}>${walls.map((W) => html`<option value=${W.key}>${lbl(W)}</option>`)}</select></label>
     ${o.layout === 'L' ? html`<label class="fld"><span>Чупката е към</span><div class="chips"><button class=${'chip' + (o.side === 'prev' ? ' on' : '')} onClick=${() => S({ side: 'prev' })}>едната съседна стена</button><button class=${'chip' + (o.side === 'next' ? ' on' : '')} onClick=${() => S({ side: 'next' })}>другата съседна стена</button></div></label>` : null}
+    ${o.layout === 'L' || o.layout === 'U' ? html`<label class="fld"><span>В ъгъла</span><div class="chips"><button class=${'chip' + (o.corner ? ' on' : '')} onClick=${() => S({ corner: true })}>Ъглов шкаф</button><button class=${'chip' + (!o.corner ? ' on' : '')} onClick=${() => S({ corner: false })}>Шкафовете се застъпват</button></div></label>
+      ${o.corner ? html`<div class="grid2"><label class="fld"><span>Ъглов долен шкаф</span><${NumIn} value=${o.cornerLower} min=${0} suf="€/бр" onChange=${(v) => S({ cornerLower: v })}/></label>${o.upper ? html`<label class="fld"><span>Ъглов горен шкаф</span><${NumIn} value=${o.cornerUpper} min=${0} suf="€/бр" onChange=${(v) => S({ cornerUpper: v })}/></label>` : null}</div>` : html`<span class="mu" style="font-size:12.5px">Основният ред минава през ъгъла, а страничният се долепя до него. Няма дупка, но ъгълът е „сляп“ (труден достъп).</span>`}` : null}
     <div class="grid3">
       <label class="fld"><span>Долни шкафове</span><${NumIn} value=${o.lower} min=${0} suf="€/м" onChange=${(v) => S({ lower: v })}/></label>
       <label class="fld"><span>Работен плот</span><${NumIn} value=${o.top} min=${0} suf="€/м" onChange=${(v) => S({ top: v })}/></label>
