@@ -1,12 +1,12 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281919';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281919';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281919';
-import { parseDims, parsePrice } from './model.js?v=2611281919';
-import { bookmarkletHref } from './bookmarklet.js?v=2611281919';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls } from './model.js?v=2611281919';
-import { roleName } from './app.js?v=2611281919';
+import * as B from './backend.js?v=2611281925';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281925';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281925';
+import { parseDims, parsePrice } from './model.js?v=2611281925';
+import { bookmarkletHref } from './bookmarklet.js?v=2611281925';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281925';
+import { roleName } from './app.js?v=2611281925';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
 
@@ -218,9 +218,24 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     <div class="grid3">
       <label class="fld"><span>Ширина</span><${NumIn} value=${room.w} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ w: v, ...(room.poly ? { poly: room.poly.map(([x, y]) => [Math.round((x * v) / room.w), y]) } : {}) })}/></label>
       <label class="fld"><span>Дължина</span><${NumIn} value=${room.d} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ d: v, ...(room.poly ? { poly: room.poly.map(([x, y]) => [x, Math.round((y * v) / room.d)]) } : {}) })}/></label>
-      <label class="fld"><span>Височина</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
+      <label class="fld"><span>${room.slope ? 'Най-високо' : 'Височина'}</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
     </div>
-    <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd><dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
+    <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
+        onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>
+      ${room.slope ? html`
+        <label class="fld"><span>Ниската страна е до</span><select class="in" disabled=${dis} value=${wallOf(room, room.slope.wall).key} onChange=${(e) => patchRoom({ slope: { ...room.slope, wall: e.target.value, run: undefined } })}>${roomWalls(room).map((w) => html`<option value=${w.key}>${wallName(w.key)}${room.poly ? ` (${Math.round(w.len)} см)` : ''}</option>`)}</select></label>
+        <div class="grid2">
+          <label class="fld"><span>Височина там</span><${NumIn} value=${room.slope.low} disabled=${dis} min=${0} suf="см" onChange=${(v) => patchRoom({ slope: { ...room.slope, low: Math.min(v, room.h) } })}/></label>
+          <label class="fld"><span>Скосът стига до</span><${NumIn} value=${Math.round(slopeRun(room))} disabled=${dis} min=${10} suf="см" onChange=${(v) => patchRoom({ slope: { ...room.slope, run: v } })}/></label>
+        </div>
+        <span class="mu" style="font-size:12.5px">Разстоянието е от ниската стена навътре. След него таванът е равен на ${num(room.h / 100, 2)} м.</span>
+        <div class="box-h" style="font-size:13.5px">Покривни прозорци ${canEdit ? html`<button class="btn sm" onClick=${() => patchRoom({ roofWins: [...(room.roofWins || []), { id: uid(), off: 40, at: 30, width: 78, len: 118 }] })}>${I.plus()} Прозорец</button>` : null}</div>
+        ${(room.roofWins || []).map((rw, k) => { const set = (p) => patchRoom({ roofWins: room.roofWins.map((x) => (x.id === rw.id ? { ...x, ...p } : x)) }); return html`<div class="grid2" style="border-top:1px solid var(--ln);padding-top:8px">
+          <label class="fld"><span>Ширина × дължина</span><div class="copy"><${NumIn} value=${rw.width} disabled=${dis} min=${30} suf="см" onChange=${(v) => set({ width: v })}/><${NumIn} value=${rw.len} disabled=${dis} min=${30} suf="см" onChange=${(v) => set({ len: v })}/></div></label>
+          <label class="fld"><span>От ъгъла / от стената</span><div class="copy"><${NumIn} value=${rw.off} disabled=${dis} min=${0} suf="см" onChange=${(v) => set({ off: v })}/><${NumIn} value=${rw.at} disabled=${dis} min=${0} suf="см" onChange=${(v) => set({ at: v })}/></div></label>
+          ${canEdit ? html`<button class="btn sm ghost" style="justify-self:start" onClick=${() => patchRoom({ roofWins: room.roofWins.filter((x) => x.id !== rw.id) })}>${I.trash()} Махни прозорец ${k + 1}</button>` : null}</div>`; })}` : html`<span class="mu" style="font-size:12.5px">За мансарди: таванът е по-нисък до едната стена. Може да сложиш и покривни прозорци.</span>`}
+    </div>
+    <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd>${room.slope ? html`<dt>Площ с височина над 1,5 м</dt><dd>${num(usableArea(room), 2)} м²</dd><dt>Скосен таван (покрив)</dt><dd>${num(slopeArea(room), 1)} м²</dd>` : null}<dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
       <dt>Позиции</dt><dd>${items.length}${!hp ? ' · ' + m(items.reduce((s, i) => s + itemTotal(i, doc), 0)) : ''}</dd></dl>
     <div class="box"><div class="box-h">Врати ${canEdit ? html`<button class="btn sm" onClick=${() => add('doors')}>${I.plus()} Врата</button>` : null}</div>
       ${(room.doors || []).map((d) => html`<button class="link" style="color:var(--fg)" onClick=${() => select('o:' + d.id)}>${I.door()} ${d.width} см, ${wallName(wallOf(room, d.wall).key)}</button>`)}

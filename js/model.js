@@ -146,10 +146,55 @@ export const wallName = (key) => WALLN[key] ? WALLN[key] + ' стена' : 'ст
 export function longestWalls(r) { return roomWalls(r).slice().sort((a, b) => b.len - a.len); }
 
 export function roomArea(r) { return polyArea(roomPoly(r)) / 10000; }
+
+// ---------- Скосен таван (мансарда) ----------
+// room.slope = { wall, low, run }: при стената wall таванът е висок low см и се качва до room.h на разстояние run см навътре.
+export function slopeRun(r) {
+  if (!r.slope) return 0;
+  const W = wallOf(r, r.slope.wall);
+  return Number(r.slope.run) || Math.max(...roomPoly(r).map(([x, y]) => (x - W.o[0]) * W.n[0] + (y - W.o[1]) * W.n[1]));
+}
+export function ceilAt(r, x, y) {
+  const H = Number(r.h) || 260; if (!r.slope) return H;
+  const W = wallOf(r, r.slope.wall), run = slopeRun(r), low = Math.min(H, Number(r.slope.low) || 0);
+  const d = (x - W.o[0]) * W.n[0] + (y - W.o[1]) * W.n[1];
+  return d >= run ? H : low + ((H - low) * Math.max(0, d)) / run;
+}
+// площ с височина над minH (за мансарди обикновено се брои над 1,5 м)
+export function usableArea(r, minH = 150) {
+  if (!r.slope) return roomArea(r);
+  const H = Number(r.h) || 260, low = Number(r.slope.low) || 0;
+  if (H < minH) return 0;
+  if (low >= minH) return roomArea(r);
+  const W = wallOf(r, r.slope.wall), d0 = (slopeRun(r) * (minH - low)) / (H - low);
+  const dist = ([x, y]) => (x - W.o[0]) * W.n[0] + (y - W.o[1]) * W.n[1] - d0;
+  const P = roomPoly(r), out = [];
+  for (let i = 0; i < P.length; i++) { // отрязване с права (Sutherland–Hodgman)
+    const p = P[i], q = P[(i + 1) % P.length], dp = dist(p), dq = dist(q);
+    if (dp >= 0) out.push(p);
+    if ((dp >= 0) !== (dq >= 0)) { const k = dp / (dp - dq); out.push([p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]); }
+  }
+  return out.length >= 3 ? polyArea(out) / 10000 : 0;
+}
 export function wallArea(r) {
-  const per = roomWalls(r).reduce((s, w) => s + w.len, 0) / 100;
+  let tot = 0;
+  for (const w of roomWalls(r)) { // височината по стената може да се мени при скосен таван
+    const N = r.slope ? 16 : 1;
+    for (let i = 0; i < N; i++) {
+      const t0 = (w.len * i) / N, t1 = (w.len * (i + 1)) / N, at = (t) => ceilAt(r, w.o[0] + w.a[0] * t + w.n[0], w.o[1] + w.a[1] * t + w.n[1]);
+      tot += ((at(t0) + at(t1)) / 2) * (t1 - t0);
+    }
+  }
   const holes = (r.doors || []).reduce((s, d) => s + d.width * 205, 0) + (r.windows || []).reduce((s, w) => s + w.width * 140, 0);
-  return Math.max(0, per * (r.h || 260) / 100 - holes / 10000);
+  return Math.max(0, (tot - holes) / 10000);
+}
+// площ на скосената част на тавана (покрива)
+export function slopeArea(r) {
+  if (!r.slope) return 0;
+  const H = Number(r.h) || 260, low = Number(r.slope.low) || 0, run = slopeRun(r);
+  const W = wallOf(r, r.slope.wall), P = roomPoly(r);
+  const ts = P.map(([x, y]) => (x - W.o[0]) * W.a[0] + (y - W.o[1]) * W.a[1]);
+  return ((Math.max(...ts) - Math.min(...ts)) * Math.hypot(run, H - low)) / 10000;
 }
 
 export function effQty(it, doc) {

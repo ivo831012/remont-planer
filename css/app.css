@@ -375,3 +375,10 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan.ov .ovname{font-weight:700;fill:var(--fg);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px;stroke-linejoin:round}
 .plan.ov .ovsz{fill:var(--mu);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px}
 .plan .wfin{fill:none;stroke-width:10;vector-effect:non-scaling-stroke;stroke-opacity:.9}
+.walkb{position:absolute;right:14px;top:14px;z-index:3}
+.joy{position:absolute;left:18px;bottom:60px;width:110px;height:110px;border-radius:50%;background:rgba(0,0,0,.18);border:2px solid rgba(255,255,255,.6);touch-action:none;display:grid;place-items:center;z-index:3}
+.joy i{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:var(--shadow);pointer-events:none}
+@media (hover:hover) and (pointer:fine){.joy{display:none}}
+.plan .slope-l{stroke:#7a6a52;stroke-width:1.5}
+.plan .slope-l.s15{stroke-dasharray:6 5}
+.plan .roofwin{fill:#8fb8d8;fill-opacity:.35;stroke:#5f8fb5;stroke-width:2;stroke-dasharray:5 3}

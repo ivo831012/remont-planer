@@ -1,8 +1,8 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly } from './model.js?v=2611281919';
-import { imageColor } from './imgcolor.js?v=2611281919';
-import { I } from './ui.js?v=2611281919';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611281925';
+import { imageColor } from './imgcolor.js?v=2611281925';
+import { I } from './ui.js?v=2611281925';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -188,6 +188,18 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     <polygon class="floor" points=${poly}/>
     ${fin.floor ? html`<defs>${finPattern('fin-' + room.id, fin.floor, colOf(fin.floor))}</defs><polygon points=${poly} fill=${`url(#fin-${room.id})`} opacity="0.9"/>` : null}
     <g opacity=${fin.floor ? 0.3 : 1} clip-path=${`url(#clip-${room.id})`}>${grid}</g>
+    ${room.slope ? (() => { // скосен таван: щриховка до ниската стена, линия на 1,5 м и покривните прозорци
+      const W = wallOf(room, room.slope.wall), run = slopeRun(room), H = Number(room.h) || 260, low = Number(room.slope.low) || 0;
+      const ts = roomPoly(room).map(([x, y]) => (x - W.o[0]) * W.a[0] + (y - W.o[1]) * W.a[1]), t0 = Math.min(...ts) - 5, t1 = Math.max(...ts) + 5;
+      const d15 = low < 150 && H > 150 ? (run * (150 - low)) / (H - low) : null, mid = P(W, (t0 + t1) / 2, Math.min(run, 60) / 2);
+      return html`<g clip-path=${`url(#clip-${room.id})`} pointer-events="none">
+        <defs><pattern id=${'hatch-' + room.id} patternUnits="userSpaceOnUse" width="16" height="16" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="16" stroke="#7a6a52" stroke-opacity="0.35" stroke-width="5"/></pattern></defs>
+        <polygon points=${rectPoly(W, t0, t1, 0, run)} fill=${`url(#hatch-${room.id})`}/>
+        <line x1=${P(W, t0, run)[0]} y1=${P(W, t0, run)[1]} x2=${P(W, t1, run)[0]} y2=${P(W, t1, run)[1]} class="slope-l" vector-effect="non-scaling-stroke"/>
+        ${d15 != null ? html`<line x1=${P(W, t0, d15)[0]} y1=${P(W, t0, d15)[1]} x2=${P(W, t1, d15)[0]} y2=${P(W, t1, d15)[1]} class="slope-l s15" vector-effect="non-scaling-stroke"/>` : null}
+        ${(room.roofWins || []).map((rw) => html`<polygon class="roofwin" points=${rectPoly(W, Number(rw.off) || 0, (Number(rw.off) || 0) + (Number(rw.width) || 78), Number(rw.at) || 0, (Number(rw.at) || 0) + (Number(rw.len) || 118))} vector-effect="non-scaling-stroke"/>`)}
+        <text class="dimtxt" x=${mid[0]} y=${mid[1]} font-size=${fs * 0.85}>скос ${num(low / 100, 2)} → ${num(H / 100, 2)} м${d15 != null ? ' · пунктир: 1,5 м' : ''}</text>
+      </g>`; })() : null}
     ${fin.walls ? html`<polygon class="wfin" points=${poly} clip-path=${`url(#clip-${room.id})`} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></polygon>` : null}
     ${openings}
     ${furn}
