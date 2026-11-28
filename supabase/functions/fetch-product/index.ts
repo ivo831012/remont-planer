@@ -36,12 +36,31 @@ function findProduct(node: any): any {
   return null;
 }
 
+// Размери от страницата (см): първо секцията „Размери на продукта“, после общ текст или „110x67 см“.
+function dims(html: string) {
+  const sec = html.search(/Размери на продукта|Product dimensions|Размери/i);
+  const txt = decode((sec >= 0 ? html.slice(sec, sec + 4000) : html.slice(0, 400000)).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' '));
+  const num = (re: RegExp) => { const m = txt.match(re); return m ? Math.round(parseFloat(m[1].replace(',', '.')) * (/мм|mm/i.test(m[2] || '') ? 0.1 : /\bм\b|\bm\b/i.test(m[2] || '') ? 100 : 1)) : null; };
+  const L = num(/(?:Дължина|Length)\s*:?\s*([\d.,]+)\s*(см|cm|мм|mm|м|m)?/i);
+  const W = num(/(?:Ширина|Широчина|Width)\s*:?\s*([\d.,]+)\s*(см|cm|мм|mm|м|m)?/i);
+  const D = num(/(?:Дълбочина|Depth)\s*:?\s*([\d.,]+)\s*(см|cm|мм|mm|м|m)?/i);
+  const H = num(/(?:Височина|Height)\s*:?\s*([\d.,]+)\s*(см|cm|мм|mm|м|m)?/i);
+  let w: number | null = null, d: number | null = null;
+  if (D && W) { w = W; d = D; } else if (L && W) { w = Math.max(L, W); d = Math.min(L, W); } else if (W) w = W;
+  if (!w) {
+    const m = txt.match(/(\d{2,3})\s*[x×х]\s*(\d{2,3})(?:\s*[x×х]\s*(\d{2,3}))?\s*(см|cm)/i);
+    if (m) { w = +m[1]; d = +m[2]; return { w, d, h: m[3] ? +m[3] : H }; }
+  }
+  return { w, d, h: H };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const { url } = await req.json();
     let u: URL;
-    try { u = new URL(url); } catch { return json({ error: 'Невалиден линк.' }); }
+    try { u = new URL(String(url).trim().replace(/&amp;/g, '&')); } catch { return json({ error: 'Невалиден линк.' }); }
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|_gl|gclid|gbraid|wbraid|fbclid|msclkid|_ga)/i.test(k)) u.searchParams.delete(k);
     if (!/^https?:$/.test(u.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(u.hostname)) return json({ error: 'Невалиден линк.' });
 
     const r = await fetch(u.toString(), {
@@ -83,7 +102,7 @@ Deno.serve(async (req) => {
     }
     if (image && image.startsWith('/')) image = u.origin + image;
     const store = (meta(html, 'og:site_name') || u.hostname.replace(/^www\./, '')).slice(0, 40);
-    return json({ name: name.slice(0, 200), price, currency, image, store });
+    return json({ name: name.slice(0, 200), price, currency, image, store, ...dims(html), url: u.toString() });
   } catch (e) {
     return json({ error: 'Не успях да прочета страницата. Въведи цената ръчно.' });
   }

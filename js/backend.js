@@ -147,10 +147,21 @@ export async function photoUrl(ph) {
 export async function deletePhoto(ph) { if (cloud && ph.path) await sb.storage.from('photos').remove([ph.path]); }
 
 // ---------- Данни от линк към магазин ----------
+export function cleanUrl(url) {
+  try {
+    const u = new URL(String(url).trim().replace(/&amp;/g, '&'));
+    for (const k of [...u.searchParams.keys()]) if (/^(utm_|_gl|gclid|gbraid|wbraid|fbclid|msclkid|_ga)/i.test(k)) u.searchParams.delete(k);
+    return u.toString();
+  } catch { return String(url).trim(); }
+}
 export async function fetchProduct(url) {
   if (!cloud) throw new Error('Взимането на данни от линк работи след свързване на облака.');
-  const { data, error } = await sb.functions.invoke('fetch-product', { body: { url } });
-  if (error) throw new Error('Не успях да прочета страницата. Въведи цената ръчно.');
+  const { data, error } = await sb.functions.invoke('fetch-product', { body: { url: cleanUrl(url) } });
+  if (error) {
+    const st = error.context && error.context.status;
+    if (st === 404) throw new Error('Взимането от линк още не е включено (функцията fetch-product в Supabase).');
+    throw new Error('Не успях да прочета страницата. Въведи цената ръчно.');
+  }
   if (data && data.error) throw new Error(data.error);
   return data; // { name, price, currency, image, store }
 }

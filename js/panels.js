@@ -46,9 +46,11 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
       if (r.price) p.price = r.price;
       if (r.image) p.img = r.image;
       if (r.store && !e.store) p.store = r.store;
+      if (r.w) p.w = r.w; if (r.d) p.d = r.d; if (r.h) p.h = r.h;
+      if (r.url) p.url = r.url;
       P(p);
       if (r.price) mut((d) => { const x = d.items.find((i) => i.id === it.id); x.priceHistory = [...(x.priceHistory || []), { t: todayStr(), p: r.price }].slice(-30); });
-      toast(r.price ? `Взех цена ${money(r.price, doc)}${r.currency && r.currency !== 'EUR' ? ' (' + r.currency + ')' : ''}.` : 'Взех името, но не и цената. Въведи я ръчно.');
+      toast(r.price ? `Взех цена ${money(r.price, doc)}${r.w ? `, размер ${r.w}×${r.d || '?'} см` : ''}${r.currency && r.currency !== 'EUR' ? ' (' + r.currency + ')' : ''}.` : 'Взех името, но не и цената. Въведи я ръчно.');
     } catch (x) { toast(x.message, 4500); }
     setFetching(false);
   };
@@ -385,7 +387,7 @@ export function AddItemModal({ doc, room, onClose, onAdd }) {
   const pick = (pr) => { setPreset(pr.name); S({ name: pr.name, cat: pr.cat, w: pr.w, d: pr.d, h: pr.h, watts: pr.watts || 0, hours: pr.hours || 0, placed: true, unit: 'бр' }); };
   const grab = async () => {
     if (!p.url) return; setBusy(true);
-    try { const r = await B.fetchProduct(p.url); S({ name: r.name ? r.name.slice(0, 80) : p.name, price: r.price || p.price, img: r.image || '', store: r.store || p.store, priceHistory: r.price ? [{ t: todayStr(), p: r.price }] : [] }); if (!r.price) toast('Не намерих цената. Въведи я ръчно.'); }
+    try { const r = await B.fetchProduct(p.url); S({ name: r.name ? r.name.slice(0, 80) : p.name, price: r.price || p.price, img: r.image || '', store: r.store || p.store, url: r.url || p.url, ...(r.w ? { w: r.w } : {}), ...(r.d ? { d: r.d } : {}), ...(r.h ? { h: r.h } : {}), priceHistory: r.price ? [{ t: todayStr(), p: r.price }] : [] }); toast(r.price ? `Взех цена${r.w ? ' и размери' : ''}.${r.w ? '' : ' Размерите въведи ръчно.'}` : 'Не намерих цената. Въведи я ръчно.'); }
     catch (e) { toast(e.message, 4500); }
     setBusy(false);
   };
