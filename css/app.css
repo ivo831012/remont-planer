@@ -383,3 +383,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .slope-l.s15{stroke-dasharray:6 5}
 .plan .roofwin{fill:#8fb8d8;fill-opacity:.35;stroke:#5f8fb5;stroke-width:2;stroke-dasharray:5 3}
 .plan .pass-l{stroke:var(--wall);stroke-width:2}
+.shop-l{display:flex;flex-wrap:wrap;gap:6px}.shop-l a.btn{text-decoration:none}.shop-l a[aria-disabled="true"]{opacity:.45;pointer-events:none}

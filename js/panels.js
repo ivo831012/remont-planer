@@ -1,12 +1,13 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281931';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281931';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281931';
-import { parseDims, parsePrice } from './model.js?v=2611281931';
-import { bookmarkletHref } from './bookmarklet.js?v=2611281931';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281931';
-import { roleName } from './app.js?v=2611281931';
+import * as B from './backend.js?v=2611281936';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281936';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281936';
+import { parseDims, parsePrice } from './model.js?v=2611281936';
+import { bookmarkletHref } from './bookmarklet.js?v=2611281936';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281936';
+import { roleName } from './app.js?v=2611281936';
+import { ShopSearch } from './shopsearch.js?v=2611281936';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
 
@@ -39,6 +40,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
   const eta = itemEta(it);
 
   const [fail, setFail] = useState(false);
+  const [shops, setShops] = useState(false);
   useEffect(() => setFail(false), [it.id]);
   // запомня към коя мебел да се закачи продуктът, ако го добавиш с отметката „+ Планер“
   const markTarget = () => { try { sessionStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id })); localStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id, t: Date.now() })); } catch {} };
@@ -109,6 +111,8 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
           onPaste=${(ev) => { const t = (ev.clipboardData && ev.clipboardData.getData('text') || '').trim(); if (/^https?:\/\//.test(t)) setTimeout(() => grab(t), 30); }}/>
         ${canEdit ? html`<button class="btn" onClick=${grab} disabled=${fetching || !e.url} title="Вземи цена, размери и снимка от линка">${fetching ? 'Чета…' : html`${I.refresh()}<span>Вземи</span>`}</button>` : null}</div></label>
       ${canEdit && !e.url ? html`<span class="mu" style="font-size:12.5px">Постави линка и ще взема цената, размерите и снимката от магазина.</span>` : null}
+      ${canEdit ? html`<button class="link" style="justify-self:start" onClick=${() => setShops(!shops)}>🔎 ${shops ? 'Скрий търсенето' : e.url ? 'Търси друг такъв по размер в магазините' : 'Търси по размер в магазините'}</button>` : null}
+      ${shops && canEdit ? html`<${ShopSearch} key=${it.id} name=${e.name} cat=${it.cat} w=${e.w} d=${e.d} h=${e.h} onOpen=${markTarget}/>` : null}
       ${e.url ? html`<a class="link" href=${e.url} target="_blank" rel="noopener noreferrer" onClick=${markTarget}>${I.ext()} Отвори в ${e.store || 'магазина'}</a>` : null}
       ${fail && canEdit ? html`<div class="box" style="background:var(--sf2)"><b style="font-size:13px">Магазинът не пуска автоматично четене. Има два лесни начина:</b>
         <label class="fld"><span>1. Отвори продукта, маркирай всичко (Ctrl+A), копирай и го постави тук</span><textarea class="in" style="min-height:54px" placeholder="Постави текста от страницата…" onInput=${(ev) => { if (ev.target.value.length > 20) fromText(ev.target.value); }}></textarea></label>
@@ -445,6 +449,7 @@ export function AddItemModal({ doc, room, onClose, onAdd, onKitchen }) {
   const [busy, setBusy] = useState(false);
   const [preset, setPreset] = useState(null);
   const [fail, setFail] = useState(false);
+  const [shops, setShops] = useState(false);
   const S = (x) => setP((o) => ({ ...o, ...x }));
   const fromText = (t) => { const dm = parseDims(t), pr = parsePrice(t); S({ ...(pr ? { price: pr } : {}), ...(dm.w ? { w: dm.w } : {}), ...(dm.d ? { d: dm.d } : {}), ...(dm.h ? { h: dm.h } : {}) }); toast(pr || dm.w ? `Взех ${[pr ? 'цена ' + pr : '', dm.w ? `размер ${dm.w}×${dm.d || '?'} см` : ''].filter(Boolean).join(' и ')}.` : 'Не намерих цена или размери в текста.'); };
   const pick = (pr) => { setPreset(pr.name); S(pr.w ? { name: pr.name, cat: pr.cat, w: pr.w, d: pr.d, h: pr.h, watts: pr.watts || 0, hours: pr.hours || 0, placed: true, unit: 'бр' } : { name: pr.name, cat: pr.cat, unit: pr.unit || 'бр', placed: false }); };
@@ -467,6 +472,8 @@ export function AddItemModal({ doc, room, onClose, onAdd, onKitchen }) {
     ${onKitchen ? html`<button class="link" style="justify-self:start" onClick=${onKitchen}>🍳 Цяла кухня наведнъж (шкафове, плот, мивка, уреди)</button>` : null}
     <label class="fld"><span>Линк от магазин (по желание)</span><div class="copy"><input class="in" value=${p.url} placeholder="Постави линк към продукта" onInput=${(e) => S({ url: e.target.value.trim() })} onPaste=${() => setTimeout(grab, 50)}/>
       <button class="btn" onClick=${grab} disabled=${busy || !p.url}>${busy ? 'Чета…' : 'Вземи'}</button></div></label>
+    <button class="link" style="justify-self:start" onClick=${() => setShops(!shops)}>🔎 ${shops ? 'Скрий търсенето в магазините' : 'Не знаеш къде? Търси по размер в магазините'}</button>
+    ${shops ? html`<${ShopSearch} key=${p.cat + (preset || "")} name=${p.name || preset || ''} cat=${p.cat} w=${p.w} d=${p.d} h=${p.h}/>` : null}
     ${fail ? html`<div class="box"><b style="font-size:13px">Магазинът не пуска автоматично четене. Има два лесни начина:</b>
       <label class="fld"><span>1. Отвори продукта, маркирай всичко (Ctrl+A), копирай и го постави тук</span><textarea class="in" style="min-height:54px" placeholder="Постави текста от страницата…" onInput=${(e) => { if (e.target.value.length > 20) fromText(e.target.value); }}></textarea></label>
       <span class="mu" style="font-size:12.5px">2. На компютър: сложи си отметката „+ Планер“ (в „Още“ → „Добавяне от магазин“) и я натискай на страницата на продукта.</span></div>` : null}
