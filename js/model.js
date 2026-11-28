@@ -6,7 +6,10 @@ export const CATS = [
   { id: 'furniture', name: 'Мебели', color: '#2C6A4D' },
   { id: 'appliance', name: 'Уреди', color: '#8FC1A5' },
   { id: 'material', name: 'Материали', color: '#C9A15B' },
+  { id: 'joinery', name: 'Дограма и врати', color: '#5E8FB0' },
   { id: 'work', name: 'Труд', color: '#8A7FB0' },
+  { id: 'fees', name: 'Такси и услуги', color: '#B0675E' },
+  { id: 'transport', name: 'Транспорт', color: '#9A8A6E' },
   { id: 'other', name: 'Други', color: '#B8C2BA' },
 ];
 export const catName = (id) => (CATS.find((c) => c.id === id) || CATS[4]).name;
@@ -20,7 +23,7 @@ export const STATUSES = [
 ];
 export const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[1];
 
-export const UNITS = ['бр', 'м²', 'м', 'л', 'кг', 'пакет', 'час'];
+export const UNITS = ['бр', 'м²', 'м', 'л', 'кг', 'пакет', 'к-т', 'час', 'услуга', 'курс'];
 
 // Бързи шаблони с типични размери (см)
 export const PRESETS = [
@@ -49,6 +52,15 @@ export const PRESETS = [
   { name: 'Душ кабина', cat: 'furniture', w: 90, d: 90, h: 200 },
   { name: 'Мивка', cat: 'furniture', w: 60, d: 45, h: 85 },
   { name: 'Тоалетна', cat: 'furniture', w: 40, d: 65, h: 80 },
+  // разходи без място на плана
+  { name: 'PVC прозорец', cat: 'joinery', unit: 'бр' }, { name: 'Алуминиева дограма', cat: 'joinery', unit: 'м²' }, { name: 'Балконска врата', cat: 'joinery', unit: 'бр' },
+  { name: 'Входна врата', cat: 'joinery', unit: 'бр' }, { name: 'Интериорна врата', cat: 'joinery', unit: 'бр' }, { name: 'Подпрозоречни дъски', cat: 'joinery', unit: 'м' },
+  { name: 'Щори / завеси', cat: 'joinery', unit: 'бр' },
+  { name: 'Шпакловка и боя', cat: 'work', unit: 'м²' }, { name: 'Ел. инсталация', cat: 'work', unit: 'услуга' }, { name: 'ВиК', cat: 'work', unit: 'услуга' },
+  { name: 'Лепене на плочки', cat: 'work', unit: 'м²' }, { name: 'Монтаж на мебели', cat: 'work', unit: 'услуга' }, { name: 'Къртене', cat: 'work', unit: 'услуга' },
+  { name: 'Проект / архитект', cat: 'fees', unit: 'услуга' }, { name: 'Нотариус и документи', cat: 'fees', unit: 'услуга' }, { name: 'Разрешително', cat: 'fees', unit: 'услуга' },
+  { name: 'Контейнер за отпадъци', cat: 'fees', unit: 'бр' }, { name: 'Почистване', cat: 'fees', unit: 'услуга' },
+  { name: 'Доставка', cat: 'transport', unit: 'курс' }, { name: 'Хамали', cat: 'transport', unit: 'час' }, { name: 'Транспорт на материали', cat: 'transport', unit: 'курс' },
 ];
 
 export function newRoom(name = 'Нова стая', w = 400, d = 350) {
