@@ -1,14 +1,45 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun } from './model.js?v=2611282348';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611282348';
-import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611282348';
-import { layoutRooms, seg } from './overview.js?v=2611282348';
-import { imageColor } from './imgcolor.js?v=2611282348';
-import { I, NumIn } from './ui.js?v=2611282348';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners } from './model.js?v=2611282354';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611282354';
+import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611282354';
+import { layoutRooms, seg } from './overview.js?v=2611282354';
+import { imageColor } from './imgcolor.js?v=2611282354';
+import { I, NumIn } from './ui.js?v=2611282354';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
+
+// Залепване към стена: ако някоя страна на мебелта гледа към стена (до 30°) и е на по-малко от 15 см,
+// мебелта се завърта успоредно на стената и застава плътно до нея. После още една стена (ъгъл), без въртене.
+export function snapItem(walls, e, rot, cx, cy, dist = 15) {
+  const W0 = Number(e.w) || 0, D0 = Number(e.d) || 0;
+  const sides = (r) => { const t = (r * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    return [[0, -1, D0 / 2], [1, 0, W0 / 2], [0, 1, D0 / 2], [-1, 0, W0 / 2]].map(([x, y, h]) => ({ u: [x * c - y * s, x * s + y * c], h })); };
+  const corners = (r) => { const t = (r * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+    return [[-W0 / 2, -D0 / 2], [W0 / 2, -D0 / 2], [W0 / 2, D0 / 2], [-W0 / 2, D0 / 2]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]); };
+  const fit = (W, r) => {
+    const t = (cx - W.o[0]) * W.a[0] + (cy - W.o[1]) * W.a[1]; if (t < -20 || t > W.len + 20) return null;
+    let k = -1, cos = 0.866;
+    sides(r).forEach((sd, j) => { const c = -(sd.u[0] * W.n[0] + sd.u[1] * W.n[1]); if (c >= cos) { cos = c; k = j; } });
+    if (k < 0) return null;
+    const gap = Math.min(...corners(r).map((p) => (p[0] - W.o[0]) * W.n[0] + (p[1] - W.o[1]) * W.n[1]));
+    if (gap > dist || gap < -Math.max(40, Math.min(W0, D0) / 2)) return null;
+    return { k, gap };
+  };
+  let pick = null;
+  for (const W of walls) { const b = fit(W, rot); if (b && (!pick || Math.abs(b.gap) < Math.abs(pick.b.gap))) pick = { W, b }; }
+  if (!pick) return { rot, cx, cy };
+  const { W, b } = pick;
+  const r2 = Math.round((((rotFacing(W.n) - b.k * 90) % 360 + 360) % 360) * 10) / 10; // страна k гледа към стената
+  const h = b.k % 2 ? W0 / 2 : D0 / 2, s = (cx - W.o[0]) * W.n[0] + (cy - W.o[1]) * W.n[1];
+  cx += W.n[0] * (h - s); cy += W.n[1] * (h - s);
+  // втора стена (ъгъл)
+  for (const V of walls) { if (V === W) continue; const t = (cx - V.o[0]) * V.a[0] + (cy - V.o[1]) * V.a[1]; if (t < -20 || t > V.len + 20) continue;
+    for (const [k, sd] of sides(r2).entries()) { if (-(sd.u[0] * V.n[0] + sd.u[1] * V.n[1]) < 0.9995) continue;
+      const s2 = (cx - V.o[0]) * V.n[0] + (cy - V.o[1]) * V.n[1] - sd.h; if (Math.abs(s2) < dist) { cx -= V.n[0] * s2; cy -= V.n[1] * s2; } void k; } }
+  return { rot: r2, cx, cy };
+}
 const P = (W, t, s) => [W.o[0] + W.a[0] * t + W.n[0] * s, W.o[1] + W.a[1] * t + W.n[1] * s];
 const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
@@ -86,7 +117,14 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     pointers.current.set(e.pointerId, e);
     svgRef.current.setPointerCapture(e.pointerId);
     const [x, y] = toCm(e);
-    gesture.current = { type: 'item', id: it.id, sx: x, sy: y, ox: Number(it.x) || 0, oy: Number(it.y) || 0, moved: false, f: footprint(it) };
+    gesture.current = { type: 'item', id: it.id, sx: x, sy: y, ox: Number(it.x) || 0, oy: Number(it.y) || 0, moved: false, f: footprint(it), rot: rotOf(it), e: eff(it) };
+  };
+  // дръжката за свободно завъртане
+  const onDownRot = (e, it) => {
+    e.stopPropagation(); if (readOnly) return;
+    svgRef.current.setPointerCapture(e.pointerId);
+    const f = footprint(it);
+    gesture.current = { type: 'rot', id: it.id, cx: (Number(it.x) || 0) + f.w / 2, cy: (Number(it.y) || 0) + f.d / 2, e: eff(it), moved: false };
   };
   const onDownOpening = (e, kind, op) => {
     e.stopPropagation(); if (edit) return;
@@ -133,15 +171,27 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       let best = null; for (const f of nWalls) { const e2 = { ...W0, A: [W0.o[0] + W0.n[0] * sh, W0.o[1] + W0.n[1] * sh], B: [W0.o[0] + W0.a[0] * W0.len + W0.n[0] * sh, W0.o[1] + W0.a[1] * W0.len + W0.n[1] * sh], out: ow }; const fc = facing(e2, f, 15); if (fc && Math.abs(fc.gap - TW) < 14 && (!best || Math.abs(fc.gap - TW) < Math.abs(best))) best = fc.gap - TW; }
       if (best != null && !g.linked) sh = Math.round(sh - best); g.snap = best != null;
       g.sh = sh; g.P = moveWall(g.P0, g.i, g.n, sh); setTmp(g.P); return; }
-    if (g.type === 'item') {
+    if (g.type === 'rot') {
+      const [x, y] = toCm(e); let a = (Math.atan2(x - g.cx, -(y - g.cy)) * 180) / Math.PI;
+      // залепва на всеки 15° и успоредно на стените (и на косите)
+      const cands = [];
+      for (let k = 0; k < 360; k += 15) cands.push([k, 3]);
+      for (const W of roomWalls(room)) for (let k = 0; k < 4; k++) cands.push([rotFacing(W.n) + k * 90, 5]);
+      let best = null; for (const [c, tol] of cands) { const dlt = Math.abs(((a - c) % 360 + 540) % 360 - 180); if (dlt < tol && (!best || dlt < best[1])) best = [c, dlt]; }
+      if (best) a = best[0]; a = Math.round((((a % 360) + 360) % 360) * 10) / 10;
+      g.moved = true;
+      const tmp = { ...g.e, rot: a, variants: [] }, f = footprint(tmp);
+      setDrag({ id: g.id, x: g.cx - f.w / 2, y: g.cy - f.d / 2, rot: a });
+    } else if (g.type === 'item') {
       const [x, y] = toCm(e);
       let nx = Math.round((g.ox + x - g.sx) / SNAP) * SNAP, ny = Math.round((g.oy + y - g.sy) / SNAP) * SNAP;
-      // прилепване към стените
-      if (Math.abs(nx) < 10) nx = 0; if (Math.abs(ny) < 10) ny = 0;
-      if (Math.abs(nx + g.f.w - room.w) < 10) nx = room.w - g.f.w; if (Math.abs(ny + g.f.d - room.d) < 10) ny = room.d - g.f.d;
-      nx = Math.max(-g.f.w + 20, Math.min(room.w - 20, nx)); ny = Math.max(-g.f.d + 20, Math.min(room.d - 20, ny));
+      // прилепване към стените: страната, която гледа към стена (и под ъгъл), застава успоредно и плътно до нея
+      const sn = snapItem(roomWalls(room), g.e, g.rot, nx + g.f.w / 2, ny + g.f.d / 2);
+      let rot = sn.rot, f = footprint({ ...g.e, rot, variants: [] });
+      nx = sn.cx - f.w / 2; ny = sn.cy - f.d / 2;
+      nx = Math.max(-f.w + 20, Math.min(room.w - 20, nx)); ny = Math.max(-f.d + 20, Math.min(room.d - 20, ny));
       if (Math.abs(x - g.sx) + Math.abs(y - g.sy) > 2) g.moved = true;
-      setDrag({ id: g.id, x: nx, y: ny });
+      setDrag({ id: g.id, x: Math.round(nx), y: Math.round(ny), rot });
     } else if (g.type === 'op') {
       const [x, y] = toCm(e);
       const W = wallOf(room, g.wall);
@@ -167,7 +217,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     pointers.current.delete(e.pointerId);
     const g = gesture.current; gesture.current = null;
     if (!g) return;
-    if (g.type === 'item' && g.moved && drag) onPatchItem(g.id, { x: drag.x, y: drag.y });
+    if ((g.type === 'item' || g.type === 'rot') && g.moved && drag) onPatchItem(g.id, { x: Math.round(drag.x), y: Math.round(drag.y), rot: drag.rot });
     if (g.type === 'op' && g.moved && g.newOff != null) onPatchOpening(g.kind, g.id, { off: g.newOff });
     if (g.type === 'roommv') { if (g.moved && g.d && (g.d.dx || g.d.dy)) { const me = lay[room.id]; onMoveRooms({ ...lay, [room.id]: { x: me.x + g.d.dx, y: me.y + g.d.dy } }); } setTimeout(() => setMv(null), 0); }
     if (g.type === 'pan' && !g.moved && g.nbr) { setDrag(null); onOpenRoom(g.nbr); return; }
@@ -233,21 +283,31 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       <text class="dimtxt" x=${P(W, f.off + f.width / 2, -T - 14)[0]} y=${P(W, f.off + f.width / 2, -T - 14)[1]} font-size=${fs * 0.8}>към ${f.from}</text></g>`);
   }
   const furn = items.map((it0) => {
-    const it = drag && drag.id === it0.id ? { ...it0, x: drag.x, y: drag.y } : it0;
+    const it = drag && drag.id === it0.id && drag.x != null ? { ...it0, x: drag.x, y: drag.y, rot: drag.rot ?? it0.rot } : it0;
     const e = eff(it), f = footprint(it), sel = selId === it.id;
+    const W = Number(e.w) || 0, D = Number(e.d) || 0, r = rotOf(it), cx = (Number(it.x) || 0) + f.w / 2, cy = (Number(it.y) || 0) + f.d / 2;
     const fl = flagged[it.id];
     const name = e.name || '';
-    const maxChars = Math.max(3, Math.floor(f.w / (fs * 0.62)));
+    const along = r % 180 > 45 && r % 180 < 135 ? D : W, across = along === W ? D : W;
+    const maxChars = Math.max(3, Math.floor(along / (fs * 0.62)));
     const label = name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name;
-    const showLabel = f.d > fs * 1.4;
+    const showLabel = across > fs * 1.4;
+    const tr = r % 180 > 45 && r % 180 < 135 ? 90 : 0, tilt = ((r + 45) % 90) - 45; // текстът следва наклона, но не е обърнат
+    const i = 5, hr = fs * 1.6, hy = -D / 2 - fs * 2.2;
     return html`<g class=${'fur' + (isMounted(it) ? ' mnt' : '') + (sel ? ' sel' : '') + (fl === 'bad' ? ' badf' : fl === 'wa' ? ' waf' : '') + (drag && drag.id === it.id ? ' drag' : '')}
-        transform=${`translate(${it.x || 0},${it.y || 0})`} onPointerDown=${(ev) => onDownItem(ev, it0)}>
-      ${sel ? html`<rect class="selbox" x="-8" y="-8" width=${f.w + 16} height=${f.d + 16} rx="12" vector-effect="non-scaling-stroke"/>` : null}
-      ${(() => { const r = ((it.rot || 0) % 360 + 360) % 360, i = 5; const L = r === 0 ? [i, f.d - i, f.w - i, f.d - i] : r === 90 ? [i, i, i, f.d - i] : r === 180 ? [i, i, f.w - i, i] : [f.w - i, i, f.w - i, f.d - i];
-        return html`<line class="front" x1=${L[0]} y1=${L[1]} x2=${L[2]} y2=${L[3]} vector-effect="non-scaling-stroke"/>`; })()}
-      <rect class="b" x="0" y="0" width=${f.w} height=${f.d} rx=${Math.min(10, f.w / 4, f.d / 4)} vector-effect="non-scaling-stroke"/>
-      ${showLabel ? html`<text x=${f.w / 2} y=${f.d / 2 - (sel ? fs * 0.6 : 0)} font-size=${fs}>${label}</text>` : null}
-      ${sel ? html`<text class="sz" x=${f.w / 2} y=${f.d / 2 + (showLabel ? fs * 0.75 : 0)} font-size=${fs * 0.85}>${Math.round(f.w)} × ${Math.round(f.d)} см</text>` : null}
+        transform=${`translate(${cx},${cy})`} onPointerDown=${(ev) => onDownItem(ev, it0)}>
+      <g transform=${`rotate(${r})`}>
+        ${sel ? html`<rect class="selbox" x=${-W / 2 - 8} y=${-D / 2 - 8} width=${W + 16} height=${D + 16} rx="12" vector-effect="non-scaling-stroke"/>` : null}
+        <line class="front" x1=${-W / 2 + i} y1=${D / 2 - i} x2=${W / 2 - i} y2=${D / 2 - i} vector-effect="non-scaling-stroke"/>
+        <rect class="b" x=${-W / 2} y=${-D / 2} width=${W} height=${D} rx=${Math.min(10, W / 4, D / 4)} vector-effect="non-scaling-stroke"/>
+        ${sel && !readOnly && !edit ? html`<line class="rot-l" x1="0" y1=${-D / 2 - 8} x2="0" y2=${hy + hr / 2} vector-effect="non-scaling-stroke"/>
+          <g class="rot-h" transform=${`translate(0,${hy})`} onPointerDown=${(ev) => onDownRot(ev, it0)}><title>Влачи, за да завъртиш под какъвто ъгъл искаш</title><circle r=${hr} vector-effect="non-scaling-stroke"/>
+            <path d=${`M${-hr * 0.45},${hr * 0.15} A${hr * 0.5},${hr * 0.5} 0 1 1 ${hr * 0.2},${hr * 0.45}`} vector-effect="non-scaling-stroke"/></g>` : null}
+      </g>
+      <g transform=${`rotate(${tilt + tr})`} style="pointer-events:none">
+        ${showLabel ? html`<text x="0" y=${-(sel ? fs * 0.6 : 0)} font-size=${fs}>${label}</text>` : null}
+        ${sel ? html`<text class="sz" x="0" y=${showLabel ? fs * 0.75 : 0} font-size=${fs * 0.85}>${Math.round(W)} × ${Math.round(D)} см${r % 90 ? ` · ${num(r, 1)}°` : ''}</text>` : null}
+      </g>
     </g>`;
   });
 
@@ -261,7 +321,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
         <polygon class="wall" points=${P0} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
         <polygon class="nbr-floor" points=${P0}/>
         ${(o.doors || []).map((d) => seg(o, d, 'door-gap'))}${(o.windows || []).map((w) => seg(o, w, 'win-l'))}
-        ${its.map((it) => { const f = footprint(it); return html`<rect class="nbr-fur" x=${it.x || 0} y=${it.y || 0} width=${f.w} height=${f.d} rx="3"/>`; })}
+        ${its.map((it) => html`<polygon class="nbr-fur" points=${itemCorners(it).map((q) => q.join(',')).join(' ')}/>`)}
         <text class="nbr-name" x=${o.w / 2} y=${o.d / 2} font-size=${Math.min(fs2 * 1.3, o.w / Math.max(4, o.name.length * 0.65))}>${o.name}</text>
       </g>`; })}
     <g class="myroom" transform=${mv ? `translate(${mv.dx},${mv.dy})` : ''}>
@@ -316,6 +376,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   <div class="shape-hint noprint">Влачи кръгчетата (ъглите) или самите стени. Влачи пода, за да наместиш цялата стая спрямо съседните (залепва за стените им). „+“ добавя ъгъл. Цъкни на дължина, за да я въведеш точно. Мебелите остават на място.</div>`; })() : null}
   ${selItem && !readOnly && !edit ? html`<div class="itbar noprint">
     <button class="btn sm" onClick=${() => onRotate(selItem.id)} title="Завърти на 90° (клавиш R)">${I.rot()} Завърти</button>
+    <button class="btn sm" onClick=${() => onWall(selItem.id, 'near')} title="Гърбом към най-близката стена, успоредно на нея (и при коса стена)">⇥ До стената</button>
     <span class="itbar-l">До стена:</span>
     ${[['n', '↑'], ['e', '→'], ['s', '↓'], ['w', '←']].map(([k, a]) => html`<button class="btn sm icon" onClick=${() => onWall(selItem.id, k)} title=${'Гърбом към ' + { n: 'горната', e: 'дясната', s: 'долната', w: 'лявата' }[k] + ' стена'}>${a}</button>`)}
     <button class="btn sm icon danger" onClick=${() => onDelete(selItem.id)} title="Изтрий">${I.trash()}</button>

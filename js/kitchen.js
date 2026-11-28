@@ -1,7 +1,7 @@
 // Кухня наведнъж: долен и горен ред шкафове по стените (права, Г, П, с остров), плот и уреди.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn, toast } from './ui.js?v=2611282348';
-import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611282348';
+import { Modal, NumIn, toast } from './ui.js?v=2611282354';
+import { roomWalls, wallName, wallOf, doorRect, uid, rotFacing, footprint } from './model.js?v=2611282354';
 
 const LAYOUTS = [['line', 'Права'], ['L', 'Г-образна'], ['U', 'П-образна'], ['island', 'Права с остров']];
 const APPS = [
@@ -14,7 +14,7 @@ const axis = (W) => Math.abs(W.n[0]) > 0.99 || Math.abs(W.n[1]) > 0.99;
 function onWall(W, t0, t1, s0, s1) {
   const pts = [[t0, s0], [t1, s0], [t0, s1], [t1, s1]].map(([t, s]) => [W.o[0] + W.a[0] * t + W.n[0] * s, W.o[1] + W.a[1] * t + W.n[1] * s]);
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
-  const rot = W.n[1] > 0.5 ? 0 : W.n[1] < -0.5 ? 180 : W.n[0] > 0.5 ? 270 : 90;
+  const rot = rotFacing(W.n);
   return { x: Math.round(Math.min(...xs)), y: Math.round(Math.min(...ys)), w: Math.round(t1 - t0), d: Math.round(s1 - s0), rot };
 }
 // кой край на страничната стена S опира в стената M (0 = началото, 1 = края)
@@ -43,7 +43,7 @@ export function buildKitchen(room, o) {
     else fridgeAt = { W: M, end: 1 };
   }
   // шкафовете не трябва да пречат на вратите: скъсявам реда от страната на вратата
-  const blocked = (W, a, b) => (room.doors || []).some((dr) => { const R = onWall(W, a, b, 0, D), F = { x: R.x, y: R.y, w: R.rot % 180 ? R.d : R.w, d: R.rot % 180 ? R.w : R.d }, X = dr.open || dr.out ? (() => { const w = wallOf(room, dr.wall); return onWall(w, dr.off, dr.off + dr.width, 0, 40); })() : doorRect(room, dr), Xw = X.rot != null && X.rot % 180 ? X.d : X.w, Xd = X.rot != null && X.rot % 180 ? X.w : X.d;
+  const blocked = (W, a, b) => (room.doors || []).some((dr) => { const R = onWall(W, a, b, 0, D), F = { x: R.x, y: R.y, ...footprint(R) }, X = dr.open || dr.out ? (() => { const w = wallOf(room, dr.wall); return onWall(w, dr.off, dr.off + dr.width, 0, 40); })() : doorRect(room, dr), Xw = X.rot != null ? footprint(X).w : X.w, Xd = X.rot != null ? footprint(X).d : X.d;
     return F.x < X.x + Xw - 2 && X.x < F.x + F.w - 2 && F.y < X.y + Xd - 2 && X.y < F.y + F.d - 2; });
   const fit = (W, a, b) => {
     if (!blocked(W, a, b)) return [a, b];

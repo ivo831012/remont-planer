@@ -1,8 +1,8 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf } from './model.js?v=2611282348';
-import { I } from './ui.js?v=2611282348';
+import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611282354';
+import { I } from './ui.js?v=2611282354';
 
 const T = 14, GAP = 60, SNAP = 22;
 
@@ -107,7 +107,7 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
         onPointerDown=${(e) => onDownRoom(e, r)} role="button" aria-label=${'Отвори ' + r.name}>
       <polygon class="wall" points=${roomPoly(r).map((q) => q.join(',')).join(' ')} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
       <polygon class="ovfloor" points=${roomPoly(r).map((q) => q.join(',')).join(' ')}/>
-      ${its.map((it) => { const f = footprint(it); return html`<rect class="ovfur" x=${it.x || 0} y=${it.y || 0} width=${f.w} height=${f.d} rx="4"/>`; })}
+      ${its.map((it) => html`<polygon class="ovfur" points=${itemCorners(it).map((q) => q.join(',')).join(' ')}/>`)}
       <text class="ovname" x=${r.w / 2} y=${r.d / 2 - (big ? fs * 0.25 : -fs * 0.35)} font-size=${nfs}>${r.name}</text>
       ${big ? html`<text class="ovsz" x=${r.w / 2} y=${r.d / 2 + fs * 1.05} font-size=${fs * 0.9}>${sz}</text>` : null}
     </g>`;

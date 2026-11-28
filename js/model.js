@@ -250,10 +250,40 @@ export function effQty(it, doc) {
 export const itemTotal = (it, doc) => (Number(eff(it).price) || 0) * effQty(it, doc);
 
 // Размер на мебелта, както е завъртяна
+// (при наклон под произволен ъгъл: обхващащият правоъгълник; x,y е горният му ляв ъгъл, центърът е в средата му)
+export const rotOf = (it) => ((Number(it.rot) || 0) % 360 + 360) % 360;
 export function footprint(it) {
-  const e = eff(it);
-  return it.rot % 180 ? { w: Number(e.d) || 0, d: Number(e.w) || 0 } : { w: Number(e.w) || 0, d: Number(e.d) || 0 };
+  const e = eff(it), w = Number(e.w) || 0, d = Number(e.d) || 0, r = rotOf(it);
+  if (r % 90 === 0) return r % 180 ? { w: d, d: w } : { w, d };
+  const c = Math.abs(Math.cos((r * Math.PI) / 180)), s = Math.abs(Math.sin((r * Math.PI) / 180));
+  return { w: w * c + d * s, d: w * s + d * c };
 }
+// ъглите на мебелта (по часовника на екрана), с отстъп pad навътре
+export function itemCorners(it, pad = 0) {
+  const e = eff(it), f = footprint(it), cx = (Number(it.x) || 0) + f.w / 2, cy = (Number(it.y) || 0) + f.d / 2;
+  const hw = Math.max(0, (Number(e.w) || 0) / 2 - pad), hd = Math.max(0, (Number(e.d) || 0) / 2 - pad), t = (rotOf(it) * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t);
+  return [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, y]) => [cx + x * c - y * s, cy + x * s + y * c]);
+}
+// завъртане около центъра
+export function setRot(it, deg) {
+  const f0 = footprint(it), cx = (Number(it.x) || 0) + f0.w / 2, cy = (Number(it.y) || 0) + f0.d / 2;
+  it.rot = Math.round((((deg % 360) + 360) % 360) * 10) / 10;
+  const f = footprint(it); it.x = Math.round(cx - f.w / 2); it.y = Math.round(cy - f.d / 2);
+}
+// ъгълът, при който предната страна гледа по посока n (гърбом към стената с вътрешна нормала n)
+export const rotFacing = (n) => ((Math.round((Math.atan2(-n[0], n[1]) * 180) / Math.PI * 10) / 10) + 360) % 360;
+// застъпване на два изпъкнали многоъгълника (SAT)
+export function polysOverlap(A, B) {
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const p = P[i], q = P[(i + 1) % P.length], nx = q[1] - p[1], ny = p[0] - q[0];
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of A) { const k = v[0] * nx + v[1] * ny; a0 = Math.min(a0, k); a1 = Math.max(a1, k); }
+    for (const v of B) { const k = v[0] * nx + v[1] * ny; b0 = Math.min(b0, k); b1 = Math.max(b1, k); }
+    if (a1 <= b0 || b1 <= a0) return false;
+  }
+  return true;
+}
+const rectPts = (R) => [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.d], [R.x, R.y + R.d]];
 
 export function addDays(dateStr, days) {
   const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
@@ -282,7 +312,7 @@ export function placedRect(it) { const f = footprint(it); return { x: Number(it.
 
 export function roomStats(doc, room) {
   const placed = doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work');
-  const used = placed.reduce((s, i) => { const f = footprint(i); return s + f.w * f.d; }, 0) / 10000;
+  const used = placed.reduce((s, i) => { const e = eff(i); return s + (Number(e.w) || 0) * (Number(e.d) || 0); }, 0) / 10000;
   const area = roomArea(room);
   return { area, used, free: Math.max(0, area - used), freePct: area ? Math.max(0, 1 - used / area) : 0 };
 }
@@ -319,17 +349,16 @@ export function computeAll(doc) {
   for (const r of doc.rooms) {
     const placed = doc.items.filter((i) => i.roomId === r.id && i.placed);
     for (let a = 0; a < placed.length; a++) {
-      const A = placedRect(placed[a]);
-      const outside = r.poly && r.poly.length >= 3 ? [[A.x + 1, A.y + 1], [A.x + A.w - 1, A.y + 1], [A.x + 1, A.y + A.d - 1], [A.x + A.w - 1, A.y + A.d - 1]].some(([x, y]) => !inPoly(r.poly, x, y))
-        : A.x < -1 || A.y < -1 || A.x + A.w > r.w + 1 || A.y + A.d > r.d + 1;
+      const A = itemCorners(placed[a], 1), RP = roomPoly(r);
+      const outside = A.some(([x, y]) => !inPoly(RP, x, y));
       if (outside) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} излиза извън стаята (${r.name})` });
       for (let b = a + 1; b < placed.length; b++) {
         if (isMounted(placed[a]) || isMounted(placed[b])) continue; // телевизор върху шкаф, климатик на стената
-        if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
+        if (polysOverlap(A, itemCorners(placed[b], 1))) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
       }
       for (const dr of r.doors || []) {
         if (dr.open || dr.out || guessKind(placed[a], eff(placed[a]).name) === 'ac') continue; // навън: крилото не влиза в стаята
-        if (rectsOverlap(A, doorRect(r, dr), 2)) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
+        if (polysOverlap(itemCorners(placed[a], 2), rectPts(doorRect(r, dr)))) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
       }
     }
   }

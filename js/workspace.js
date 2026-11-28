@@ -1,20 +1,20 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282348';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282348';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282348';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282348';
-import { CalcModal } from './matcalc.js?v=2611282348';
-import { AddRoomModal } from './addroom.js?v=2611282348';
-import { fitRooms } from './fitrooms.js?v=2611282348';
-import { layoutRooms } from './overview.js?v=2611282348';
-import { Plan2D } from './plan2d.js?v=2611282348';
-import { ImportModal } from './importplan.js?v=2611282348';
-import { KitchenModal } from './kitchen.js?v=2611282348';
-import { Overview } from './overview.js?v=2611282348';
-import { BudgetModal } from './budget.js?v=2611282348';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282348';
-import { go, toggleTheme, roleName } from './app.js?v=2611282348';
+import * as B from './backend.js?v=2611282354';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611282354';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282354';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282354';
+import { CalcModal } from './matcalc.js?v=2611282354';
+import { AddRoomModal } from './addroom.js?v=2611282354';
+import { fitRooms } from './fitrooms.js?v=2611282354';
+import { layoutRooms } from './overview.js?v=2611282354';
+import { Plan2D } from './plan2d.js?v=2611282354';
+import { ImportModal } from './importplan.js?v=2611282354';
+import { KitchenModal } from './kitchen.js?v=2611282354';
+import { Overview } from './overview.js?v=2611282354';
+import { BudgetModal } from './budget.js?v=2611282354';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282354';
+import { go, toggleTheme, roleName } from './app.js?v=2611282354';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -115,24 +115,24 @@ export function Workspace({ pid, user }) {
       else it[k] = v;
     }
   });
-  const rotate = (id) => mut((d) => {
-    const it = d.items.find((i) => i.id === id); const e = eff(it);
-    const fw = it.rot % 180 ? e.d : e.w, fd = it.rot % 180 ? e.w : e.d;
-    it.x = Math.round((Number(it.x) || 0) + fw / 2 - fd / 2); it.y = Math.round((Number(it.y) || 0) + fd / 2 - fw / 2);
-    it.rot = ((it.rot || 0) + 90) % 360;
+  const rotate = (id, deg) => mut((d) => {
+    const it = d.items.find((i) => i.id === id);
+    setRot(it, deg != null ? deg : Math.floor(((Number(it.rot) || 0) + 0.5) / 90) * 90 + 90);
   });
-  // Гърбом към стена: предната страна гледа навътре в стаята
+  // Гърбом към стена: предната страна гледа навътре в стаята. wall: ключ на стена или 'near' (най-близката, под какъвто ъгъл е)
   const toWall = (id, wall) => mut((d) => {
     const it = d.items.find((i) => i.id === id), r = d.rooms.find((x) => x.id === it.roomId), e = eff(it);
-    const rot = { n: 0, e: 90, s: 180, w: 270 }[wall];
-    const fw = rot % 180 ? e.d : e.w, fd = rot % 180 ? e.w : e.d;
-    const cx = (Number(it.x) || 0) + (it.rot % 180 ? e.d : e.w) / 2, cy = (Number(it.y) || 0) + (it.rot % 180 ? e.w : e.d) / 2;
-    it.rot = rot;
-    const clampX = (v) => Math.max(0, Math.min(r.w - fw, Math.round(v))), clampY = (v) => Math.max(0, Math.min(r.d - fd, Math.round(v)));
-    if (wall === 'n') { it.y = 0; it.x = clampX(cx - fw / 2); }
-    if (wall === 's') { it.y = Math.max(0, r.d - fd); it.x = clampX(cx - fw / 2); }
-    if (wall === 'w') { it.x = 0; it.y = clampY(cy - fd / 2); }
-    if (wall === 'e') { it.x = Math.max(0, r.w - fw); it.y = clampY(cy - fd / 2); }
+    const f0 = footprint(it), cx = (Number(it.x) || 0) + f0.w / 2, cy = (Number(it.y) || 0) + f0.d / 2;
+    const ws = roomWalls(r);
+    const dist = (W) => { const t = Math.max(0, Math.min(W.len, (cx - W.o[0]) * W.a[0] + (cy - W.o[1]) * W.a[1])); return Math.hypot(cx - W.o[0] - W.a[0] * t, cy - W.o[1] - W.a[1] * t); };
+    const W = wall === 'near' ? ws.slice().sort((a, b) => dist(a) - dist(b))[0]
+      : ws.slice().sort((a, b) => { const v = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[wall]; return (b.n[0] * v[0] + b.n[1] * v[1]) - (a.n[0] * v[0] + a.n[1] * v[1]) || dist(a) - dist(b); })[0];
+    if (!W) return;
+    const dd = Number(e.d) || 0, ww = Number(e.w) || 0;
+    let t = (cx - W.o[0]) * W.a[0] + (cy - W.o[1]) * W.a[1]; t = Math.max(ww / 2, Math.min(W.len - ww / 2, t));
+    it.rot = rotFacing(W.n);
+    const f = footprint(it), nx = W.o[0] + W.a[0] * t + W.n[0] * dd / 2, ny = W.o[1] + W.a[1] * t + W.n[1] * dd / 2;
+    it.x = Math.round(nx - f.w / 2); it.y = Math.round(ny - f.d / 2);
   });
   const removeItem = (id) => { const it = doc.items.find((i) => i.id === id); mut((d) => { d.items = d.items.filter((i) => i.id !== id); }); setSelId(null); setSheet(false); toast(`„${eff(it).name}“ е изтрит. Ctrl+Z връща.`); };
   const addItems = (arr) => { const ids = arr.map(() => uid()); mut((d) => { arr.forEach((p, i) => d.items.push(newItem({ ...p, id: ids[i], roomId: 'roomId' in p ? p.roomId : room.id }))); }); if (arr.some((p) => p.roomId === '')) setScope('all'); setSelId(ids[0]); setTab('details'); if (narrow) setSheet(true); };
@@ -342,7 +342,7 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611282348').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611282354').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

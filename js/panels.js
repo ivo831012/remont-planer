@@ -1,15 +1,15 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282348';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282348';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282348';
-import { parseDims, parsePrice } from './model.js?v=2611282348';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282348';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282348';
-import { roleName } from './app.js?v=2611282348';
-import { calcText } from './matcalc.js?v=2611282348';
-import { ShopSearch } from './shopsearch.js?v=2611282348';
-import { printShopping } from './printout.js?v=2611282348';
+import * as B from './backend.js?v=2611282354';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282354';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282354';
+import { parseDims, parsePrice } from './model.js?v=2611282354';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282354';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282354';
+import { roleName } from './app.js?v=2611282354';
+import { calcText } from './matcalc.js?v=2611282354';
+import { ShopSearch } from './shopsearch.js?v=2611282354';
+import { printShopping } from './printout.js?v=2611282354';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -160,6 +160,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
       </div></div>` : null}
       <div class="row"><span class="mu" style="font-size:12.5px">Заема ${num(((Number(e.w) || 0) * (Number(e.d) || 0)) / 10000, 2)} м²</span><span class="grow"></span>
         ${canEdit && it.placed ? html`<button class="btn sm" onClick=${() => rotate(it.id)}>${I.rot()} Завърти</button>` : null}</div>
+      ${it.placed ? html`<label class="fld" style="max-width:180px"><span>Ъгъл на завъртане</span><${NumIn} value=${Math.round((Number(it.rot) || 0) * 10) / 10} min=${-360} disabled=${dis} suf="°" onChange=${(v) => rotate(it.id, Number(v) || 0)}/></label>` : null}
     </div>` : null}
 
     ${it.cat === 'material' ? (() => { const f = finishOf(it); return html`<div class="box">
