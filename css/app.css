@@ -408,3 +408,8 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 @media (max-width:860px){.shapebar{top:6px;bottom:auto}.shape-hint{display:none}}
 .undo-g{display:inline-flex;gap:4px}.undo-g .ur{font-size:19px;font-weight:800;line-height:1}.undo-g .btn:disabled{opacity:.4}
 .top-title{overflow:hidden}
+.nbr{opacity:.45;cursor:pointer}.nbr:hover{opacity:.7}
+.nbr-floor{fill:var(--sf2)}
+.nbr-fur{fill:none;stroke:var(--mu);stroke-width:1px;vector-effect:non-scaling-stroke}
+.nbr-name{fill:var(--fg);font-weight:700;text-anchor:middle;dominant-baseline:middle}
+.plan.editing .myroom .floor{cursor:move}

@@ -1,7 +1,7 @@
 // Кухня наведнъж: долен и горен ред шкафове по стените (права, Г, П, с остров), плот и уреди.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn, toast } from './ui.js?v=2611282030';
-import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611282030';
+import { Modal, NumIn, toast } from './ui.js?v=2611282059';
+import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611282059';
 
 const LAYOUTS = [['line', 'Права'], ['L', 'Г-образна'], ['U', 'П-образна'], ['island', 'Права с остров']];
 const APPS = [

@@ -1,8 +1,8 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf } from './model.js?v=2611282030';
-import { I } from './ui.js?v=2611282030';
+import { footprint, num, roomArea, roomPoly, wallOf } from './model.js?v=2611282059';
+import { I } from './ui.js?v=2611282059';
 
 const T = 14, GAP = 60, SNAP = 22;
 
@@ -126,7 +126,7 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
 }
 
 // врата или прозорец като отрязък в стената
-function seg(r, o, cls) {
+export function seg(r, o, cls) {
   const W = wallOf(r, o.wall); if (!W) return null;
   const P = (t, k) => [W.o[0] + W.a[0] * t + W.n[0] * k, W.o[1] + W.a[1] * t + W.n[1] * k];
   const a = o.off, b = o.off + o.width;
