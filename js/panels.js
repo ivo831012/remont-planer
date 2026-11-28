@@ -1,14 +1,15 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281954';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281954';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281954';
-import { parseDims, parsePrice } from './model.js?v=2611281954';
-import { bookmarkletHref } from './bookmarklet.js?v=2611281954';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281954';
-import { roleName } from './app.js?v=2611281954';
-import { ShopSearch } from './shopsearch.js?v=2611281954';
+import * as B from './backend.js?v=2611282001';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282001';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282001';
+import { parseDims, parsePrice } from './model.js?v=2611282001';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282001';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282001';
+import { roleName } from './app.js?v=2611282001';
+import { ShopSearch } from './shopsearch.js?v=2611282001';
 
+const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
 
 export function SidePanel(P) {
@@ -43,6 +44,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
   const [shops, setShops] = useState(false);
   useEffect(() => setFail(false), [it.id]);
   // запомня към коя мебел да се закачи продуктът, ако го добавиш с отметката „+ Планер“
+  const setTop = (c) => mut((d) => { for (const x of d.items) if (x.roomId === it.roomId && (x.id === it.id || guessKind(x, eff(x).name) === 'kitchen')) x.top = c; });
   const markTarget = () => { try { sessionStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id })); localStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id, t: Date.now() })); } catch {} };
   const fromText = (t) => {
     const dm = parseDims(t), pr = parsePrice(t), p = {};
@@ -145,6 +147,10 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
         <label class="fld"><span>Цвят в 3D</span><div class="copy"><input class="in" type="color" style="padding:3px;width:54px;flex:none" disabled=${dis} value=${it.color || '#b8c2ba'} onChange=${(ev) => P({ color: ev.target.value })}/>
           ${it.color && canEdit ? html`<button class="btn sm" onClick=${() => P({ color: '' })}>от снимката</button>` : html`<span class="mu" style="font-size:12px;align-self:center">${e.img ? 'от снимката' : 'по вида'}</span>`}</div></label>
       </div>
+      ${guessKind(it, e.name) === 'kitchen' ? html`<div class="fld"><span>Цвят на плота (за целия плот в стаята)</span><div class="chips">
+        ${TOPS.map(([c, n]) => html`<button class=${'chip tops' + ((it.top || TOPS[0][0]) === c ? ' on' : '')} disabled=${dis} onClick=${() => setTop(c)}><i style=${`background:${c}`}></i>${n}</button>`)}
+        <label class="chip tops" title="Друг цвят"><i style=${`background:${it.top || TOPS[0][0]}`}></i>Друг<input type="color" disabled=${dis} style="width:0;height:0;opacity:0;position:absolute" value=${it.top || TOPS[0][0]} onChange=${(ev) => setTop(ev.target.value)}/></label>
+      </div></div>` : null}
       <div class="row"><span class="mu" style="font-size:12.5px">Заема ${num(((Number(e.w) || 0) * (Number(e.d) || 0)) / 10000, 2)} м²</span><span class="grow"></span>
         ${canEdit && it.placed ? html`<button class="btn sm" onClick=${() => rotate(it.id)}>${I.rot()} Завърти</button>` : null}</div>
     </div>` : null}

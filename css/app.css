@@ -395,3 +395,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .bud-pb{height:4px;margin:0 12px 10px;background:var(--sf2);border-radius:2px;overflow:hidden}.bud-pb i{display:block;height:100%}
 .bud-rows{border-top:1px solid var(--ln);background:var(--sf2)}
 .bud-r{padding:8px 12px 8px 33px;border-bottom:1px solid var(--ln)}.bud-r:last-child{border-bottom:0}.bud-r:hover{background:var(--ac-bg)}.bud-r .num{white-space:nowrap;font-weight:600}
+.chip.tops{display:inline-flex;align-items:center;gap:6px;position:relative}.chip.tops i{width:14px;height:14px;border-radius:4px;border:1px solid rgba(0,0,0,.2)}

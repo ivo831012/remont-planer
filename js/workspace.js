@@ -1,15 +1,15 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281954';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611281954';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611281954';
-import { Plan2D } from './plan2d.js?v=2611281954';
-import { ImportModal } from './importplan.js?v=2611281954';
-import { KitchenModal } from './kitchen.js?v=2611281954';
-import { Overview } from './overview.js?v=2611281954';
-import { BudgetModal } from './budget.js?v=2611281954';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611281954';
-import { go, toggleTheme, roleName } from './app.js?v=2611281954';
+import * as B from './backend.js?v=2611282001';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611282001';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282001';
+import { Plan2D } from './plan2d.js?v=2611282001';
+import { ImportModal } from './importplan.js?v=2611282001';
+import { KitchenModal } from './kitchen.js?v=2611282001';
+import { Overview } from './overview.js?v=2611282001';
+import { BudgetModal } from './budget.js?v=2611282001';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282001';
+import { go, toggleTheme, roleName } from './app.js?v=2611282001';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -309,7 +309,7 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611281954').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611282001').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

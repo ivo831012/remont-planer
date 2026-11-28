@@ -1,9 +1,9 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611281954';
-import { layoutRooms } from './overview.js?v=2611281954';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611281954';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282001';
+import { layoutRooms } from './overview.js?v=2611282001';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282001';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
@@ -139,7 +139,7 @@ export function mount3D(el, doc, room) {
       else if (kind === 'ac') base = Math.max(0, ceilAt(room, (Number(it.x) || 0) + f.w / 2, (Number(it.y) || 0) + f.d / 2) - h - 15);
       else if (kind === 'tv') { const A = rectOf(it), under = placed.filter((o) => o !== it && !isMounted(o) && hit(A, rectOf(o))); base = under.length ? Math.max(...under.map((o) => Number(eff(o).h) || 60)) : 100; }
       const place = (color) => {
-        const m = buildModel(kind, w0, d0, h, color);
+        const m = buildModel(kind, w0, d0, h, color, it.top);
         m.rotation.y = -((it.rot || 0) * Math.PI) / 180;
         m.position.set((Number(it.x) || 0) + f.w / 2, base, (Number(it.y) || 0) + f.d / 2);
         m.userData.item = it.id;
