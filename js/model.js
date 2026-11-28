@@ -217,3 +217,27 @@ const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли
 export const fDate = (d) => (d ? `${d.getDate()} ${MON[d.getMonth()]}` : '—');
 export const fDateLong = (d) => (d ? `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}` : '—');
 export const daysFromNow = (d) => (d ? Math.ceil((d - new Date()) / 86400000) : 0);
+
+// ---------- Разчитане на текст от страница на магазин ----------
+export function parseDims(text) {
+  const t = String(text || '');
+  const sec = t.search(/Размери на продукта|Product dimensions|Размери/i);
+  const txt = (sec >= 0 ? t.slice(sec, sec + 3000) : t).replace(/\s+/g, ' ');
+  const n = (re) => { const m = txt.match(re); if (!m) return null; const v = parseFloat(m[1].replace(',', '.')); const u = (m[2] || '').toLowerCase(); return Math.round(v * (u === 'мм' || u === 'mm' ? 0.1 : u === 'м' || u === 'm' ? 100 : 1)); };
+  const U = '\\s*:?\\s*([\\d.,]+)\\s*(см|cm|мм|mm|м|m)?';
+  const L = n(new RegExp('(?:Дължина|Length)' + U, 'i')), W = n(new RegExp('(?:Ширина|Широчина|Width)' + U, 'i'));
+  const D = n(new RegExp('(?:Дълбочина|Depth)' + U, 'i')), H = n(new RegExp('(?:Височина|Height)' + U, 'i'));
+  if (D && W) return { w: W, d: D, h: H };
+  if (L && W) return { w: Math.max(L, W), d: Math.min(L, W), h: H };
+  const m = t.match(/(\d{2,3})\s*[x×х]\s*(\d{2,3})(?:\s*[x×х]\s*(\d{2,3}))?\s*(см|cm)/i);
+  if (m) return { w: +m[1], d: +m[2], h: m[3] ? +m[3] : H };
+  return { w: W || null, d: null, h: H };
+}
+export function parsePrice(text) {
+  const m = String(text || '').match(/(\d{1,3}(?:[  .]\d{3})*(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(€|EUR|евро|лв\.?|BGN)/i);
+  if (!m) return null;
+  let s = m[1].replace(/[  ]/g, '');
+  if (/[.,]\d{1,2}$/.test(s)) s = s.replace(/[.,](?=\d{3})/g, '').replace(',', '.'); else s = s.replace(/[.,]/g, '');
+  const v = parseFloat(s);
+  return isFinite(v) && v > 0 ? v : null;
+}

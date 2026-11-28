@@ -72,6 +72,7 @@ Deno.serve(async (req) => {
       },
       signal: AbortSignal.timeout(12000),
     });
+    if (r.status === 403 || r.status === 401 || r.status === 429) return json({ error: 'Магазинът блокира автоматичното четене.', blocked: true });
     if (!r.ok) return json({ error: `Магазинът не отговори (${r.status}). Въведи цената ръчно.` });
     const html = (await r.text()).slice(0, 3_000_000);
 

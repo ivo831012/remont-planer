@@ -351,3 +351,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .print-doc table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
 .print-doc th,.print-doc td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}
 .print-doc td.r,.print-doc th.r{text-align:right}
+.box-h svg{width:17px;height:17px;flex:none}.box-h{gap:8px}

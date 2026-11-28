@@ -1,7 +1,7 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
 import * as B from './backend.js';
-import { newProject } from './model.js';
+import { newProject, newItem, parseDims, parsePrice, todayStr } from './model.js';
 import { I, Toast, toast, Modal, TextIn } from './ui.js';
 import { Workspace } from './workspace.js';
 
@@ -121,6 +121,39 @@ function Join({ token, user }) {
     ${err ? html`<div class="err">${err}</div><button class="btn" onClick=${() => go('#/')}>Към моите проекти</button>` : html`<p class="mu">Отварям споделения проект…</p>`}</div></div>`;
 }
 
+// Добавяне на продукт, изпратен от отметката „+ Планер“
+function AddFromShop({ payload }) {
+  let d = {}; try { d = JSON.parse(decodeURIComponent(payload)); } catch {}
+  const dims = parseDims(d.t || '');
+  const price = d.p || parsePrice(d.t || '');
+  const [list, setList] = useState(null), [pid, setPid] = useState(''), [doc, setDoc] = useState(null), [roomId, setRoomId] = useState('');
+  const [name, setName] = useState((d.n || 'Продукт').slice(0, 80)), [busy, setBusy] = useState(false);
+  useEffect(() => { B.listProjects().then((l) => { const ok = l.filter((p) => p.role === 'owner' || p.role === 'editor'); setList(ok); if (ok[0]) setPid(ok[0].id); }).catch((e) => toast(e.message)); }, []);
+  useEffect(() => { if (!pid) return; setDoc(null); B.loadProject(pid).then(({ doc }) => { setDoc(doc); setRoomId(doc.rooms[0] ? doc.rooms[0].id : ''); }).catch((e) => toast(e.message)); }, [pid]);
+  const add = async () => {
+    setBusy(true);
+    try {
+      const room = doc.rooms.find((r) => r.id === roomId);
+      const w = dims.w || 100, dd = dims.d || 60;
+      const it = newItem({ roomId, name, store: d.s || '', url: B.cleanUrl(d.u || ''), img: d.i || '', price: price || 0, w, d: dd, h: dims.h || 80, placed: !!room,
+        x: room ? Math.max(0, Math.round((room.w - w) / 2)) : 0, y: room ? Math.max(0, Math.round((room.d - dd) / 2)) : 0, priceHistory: price ? [{ t: todayStr(), p: price }] : [] });
+      const next = { ...doc, items: [...doc.items, it] };
+      await B.saveProject(pid, next);
+      go('#/p/' + pid);
+    } catch (e) { toast(e.message); setBusy(false); }
+  };
+  return html`<div class="auth-form" style="min-height:100vh"><div style="display:grid;gap:14px;width:100%;max-width:420px">
+    <h2 style="margin:0">Добави в планера</h2>
+    <div class="row" style="gap:12px">${d.i ? html`<img src=${d.i} alt="" referrerpolicy="no-referrer" style="width:72px;height:72px;object-fit:cover;border-radius:12px;background:var(--sf2)"/>` : null}
+      <div style="display:grid;gap:2px"><b>${price ? price + ' ' + (d.c === 'BGN' ? 'лв' : '€') : 'без цена'}</b><span class="mu" style="font-size:13px">${d.s || ''}${dims.w ? ` · ${dims.w}×${dims.d || '?'}${dims.h ? '×' + dims.h : ''} см` : ' · размерите въведи после'}</span></div></div>
+    <label class="fld"><span>Име</span><input class="in" value=${name} onInput=${(e) => setName(e.target.value)}/></label>
+    ${list && !list.length ? html`<div class="err">Нямаш проект, в който можеш да добавяш. Създай първо проект.</div>` : null}
+    ${list && list.length ? html`<label class="fld"><span>Проект</span><select class="in" value=${pid} onChange=${(e) => setPid(e.target.value)}>${list.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>` : null}
+    ${doc ? html`<label class="fld"><span>Стая</span><select class="in" value=${roomId} onChange=${(e) => setRoomId(e.target.value)}>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>` : null}
+    <div class="row"><button class="btn" onClick=${() => go('#/')}>Отказ</button><span class="grow"></span><button class="btn pri" disabled=${!doc || busy} onClick=${add}>${busy ? 'Добавям…' : 'Добави'}</button></div>
+  </div></div>`;
+}
+
 function App() {
   const hash = useHash();
   const [user, setUser] = useState(undefined);
@@ -137,7 +170,8 @@ function App() {
   else if (jm || pendingJoin) view = html`<${Join} token=${jm ? jm[1] : pendingJoin} user=${user}/>`;
   else {
     const pm = hash.match(/^#\/p\/([\w-]+)/);
-    view = pm ? html`<${Workspace} key=${pm[1]} pid=${pm[1]} user=${user}/>` : html`<${Projects} user=${user}/>`;
+    const am = hash.match(/^#\/add\/(.+)$/);
+    view = am ? html`<${AddFromShop} payload=${am[1]}/>` : pm ? html`<${Workspace} key=${pm[1]} pid=${pm[1]} user=${user}/>` : html`<${Projects} user=${user}/>`;
   }
   return html`${view}<${Toast}/>`;
 }

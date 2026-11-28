@@ -3,6 +3,8 @@ import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
 import * as B from './backend.js';
 import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js';
 import { I, toast, Modal, NumIn, TextIn } from './ui.js';
+import { parseDims, parsePrice } from './model.js';
+import { bookmarkletHref } from './bookmarklet.js';
 import { roleName } from './app.js';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -306,6 +308,9 @@ function More({ doc, room, mut, canEdit, hp, m, calc, pid }) {
       : html`<span class="mu" style="font-size:13px">Добави уреди с мощност (W) и часове на ден, за да видиш сметката.</span>`}
     </div>
     ${room ? html`<${Photos} doc=${doc} room=${room} mut=${mut} canEdit=${canEdit} pid=${pid}/>` : null}
+    <div class="box"><div class="box-h">${I.link()} Добавяне от магазин</div>
+      <span class="mu" style="font-size:12.5px">Някои магазини (напр. IKEA) не пускат автоматично четене. Довлечи този бутон в лентата с отметки на браузъра. После на страницата на продукта натисни отметката и той идва тук с цена, снимка и размери.</span>
+      <a class="btn" style="justify-self:start" href=${bookmarkletHref(location.origin + location.pathname)} onClick=${(e) => { e.preventDefault(); toast('Не го натискай тук, а го довлечи в лентата с отметки.', 4000); }}>+ Планер</a></div>
     <div class="box"><div class="box-h">${I.down()} Експорт</div>
       <div class="actions"><button class="btn" onClick=${() => exportExcel(doc, hp)}>Excel</button><button class="btn" onClick=${() => exportPdf(doc, calc, hp)}>PDF</button></div>
       <span class="mu" style="font-size:12.5px">Всички стаи, позиции, цени, майстори и плащания.</span></div>`;
@@ -383,12 +388,14 @@ export function AddItemModal({ doc, room, onClose, onAdd }) {
   const [p, setP] = useState({ name: '', cat: 'furniture', price: 0, w: 100, d: 60, h: 80, url: '', store: '', unit: 'бр', days: 7, placed: true });
   const [busy, setBusy] = useState(false);
   const [preset, setPreset] = useState(null);
+  const [fail, setFail] = useState(false);
   const S = (x) => setP((o) => ({ ...o, ...x }));
+  const fromText = (t) => { const dm = parseDims(t), pr = parsePrice(t); S({ ...(pr ? { price: pr } : {}), ...(dm.w ? { w: dm.w } : {}), ...(dm.d ? { d: dm.d } : {}), ...(dm.h ? { h: dm.h } : {}) }); toast(pr || dm.w ? `Взех ${[pr ? 'цена ' + pr : '', dm.w ? `размер ${dm.w}×${dm.d || '?'} см` : ''].filter(Boolean).join(' и ')}.` : 'Не намерих цена или размери в текста.'); };
   const pick = (pr) => { setPreset(pr.name); S({ name: pr.name, cat: pr.cat, w: pr.w, d: pr.d, h: pr.h, watts: pr.watts || 0, hours: pr.hours || 0, placed: true, unit: 'бр' }); };
   const grab = async () => {
     if (!p.url) return; setBusy(true);
-    try { const r = await B.fetchProduct(p.url); S({ name: r.name ? r.name.slice(0, 80) : p.name, price: r.price || p.price, img: r.image || '', store: r.store || p.store, url: r.url || p.url, ...(r.w ? { w: r.w } : {}), ...(r.d ? { d: r.d } : {}), ...(r.h ? { h: r.h } : {}), priceHistory: r.price ? [{ t: todayStr(), p: r.price }] : [] }); toast(r.price ? `Взех цена${r.w ? ' и размери' : ''}.${r.w ? '' : ' Размерите въведи ръчно.'}` : 'Не намерих цената. Въведи я ръчно.'); }
-    catch (e) { toast(e.message, 4500); }
+    try { const r = await B.fetchProduct(p.url); S({ name: r.name ? r.name.slice(0, 80) : p.name, price: r.price || p.price, img: r.image || '', store: r.store || p.store, url: r.url || p.url, ...(r.w ? { w: r.w } : {}), ...(r.d ? { d: r.d } : {}), ...(r.h ? { h: r.h } : {}), priceHistory: r.price ? [{ t: todayStr(), p: r.price }] : [] }); toast(r.price ? `Взех цена${r.w ? ' и размери' : ''}.${r.w ? '' : ' Размерите въведи ръчно.'}` : 'Не намерих цената. Въведи я ръчно.'); setFail(!r.price); }
+    catch (e) { setFail(true); if (!/блокира/.test(e.message)) toast(e.message, 4500); }
     setBusy(false);
   };
   const isPhys = p.cat === 'furniture' || p.cat === 'appliance' || p.cat === 'other';
@@ -401,6 +408,9 @@ export function AddItemModal({ doc, room, onClose, onAdd }) {
   return html`<${Modal} title=${'Добави в ' + (room ? room.name : 'стаята')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави</button>`}>
     <label class="fld"><span>Линк от магазин (по желание)</span><div class="copy"><input class="in" value=${p.url} placeholder="Постави линк към продукта" onInput=${(e) => S({ url: e.target.value.trim() })} onPaste=${() => setTimeout(grab, 50)}/>
       <button class="btn" onClick=${grab} disabled=${busy || !p.url}>${busy ? 'Чета…' : 'Вземи'}</button></div></label>
+    ${fail ? html`<div class="box"><b style="font-size:13px">Магазинът не пуска автоматично четене. Има два лесни начина:</b>
+      <label class="fld"><span>1. Отвори продукта, маркирай всичко (Ctrl+A), копирай и го постави тук</span><textarea class="in" style="min-height:54px" placeholder="Постави текста от страницата…" onInput=${(e) => { if (e.target.value.length > 20) fromText(e.target.value); }}></textarea></label>
+      <span class="mu" style="font-size:12.5px">2. На компютър: сложи си отметката „+ Планер“ (в „Още“ → „Добавяне от магазин“) и я натискай на страницата на продукта.</span></div>` : null}
     <div class="chips">${CATS.map((c) => html`<button class=${'chip' + (p.cat === c.id ? ' on' : '')} onClick=${() => S({ cat: c.id, unit: c.id === 'material' ? 'м²' : c.id === 'work' ? 'час' : 'бр', placed: c.id === 'furniture' || c.id === 'appliance' })}>${c.name}</button>`)}</div>
     ${isPhys ? html`<div class="presets">${PRESETS.filter((x) => x.cat === p.cat || (p.cat === 'other')).map((x) => html`<button class=${'preset' + (preset === x.name ? ' on' : '')} onClick=${() => pick(x)}>${x.name}<small>${x.w}×${x.d} см</small></button>`)}</div>` : null}
     <label class="fld"><span>Име</span><input class="in" value=${p.name} onInput=${(e) => S({ name: e.target.value })} placeholder=${p.cat === 'material' ? 'напр. Ламинат дъб' : 'напр. Диван „Велур“'}/></label>
