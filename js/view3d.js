@@ -1,61 +1,103 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282333';
-import { foreignOps } from './fitrooms.js?v=2611282333';
-import { layoutRooms } from './overview.js?v=2611282333';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282333';
+import { RoomEnvironment } from '../vendor/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
+import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282345';
+import { foreignOps } from './fitrooms.js?v=2611282345';
+import { layoutRooms } from './overview.js?v=2611282345';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282345';
+
+// качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
+export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-  renderer.shadowMap.enabled = true;
+  let hq = quality3D() === 'hi';
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(hq ? 2 : 1.25, devicePixelRatio));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = dark ? 0.7 : 0.82;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(dark ? 0x121614 : 0xedf0ea);
-  const camera = new THREE.PerspectiveCamera(50, 1, 1, 20000);
+  const bgPlain = new THREE.Color(dark ? 0x121614 : 0xe9ece6);
+  // небе зад прозорците при разходка
+  const sky = (() => { const cv = document.createElement('canvas'); cv.width = 8; cv.height = 256; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, dark ? '#1b2433' : '#4f86c6'); g.addColorStop(0.47, dark ? '#3a4656' : '#a9c9e6'); g.addColorStop(0.5, dark ? '#2c3328' : '#9fb08a'); g.addColorStop(1, dark ? '#1d2219' : '#5f704f');
+    x.fillStyle = g; x.fillRect(0, 0, 8, 256); const t = new THREE.CanvasTexture(cv); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  scene.background = bgPlain;
+  // мека околна светлина като в истинска стая (отражения и разсеяна светлина)
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture; pmrem.dispose();
+  scene.environment = envTex;
+  const camera = new THREE.PerspectiveCamera(50, 1, 5, 20000);
   camera.rotation.order = 'YXZ';
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x99a399, 1.6));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  scene.add(new THREE.HemisphereLight(0xfffaf0, 0x8a8478, 0.25));
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.2);
+  sun.castShadow = true; sun.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5; sun.shadow.radius = 4;
   scene.add(sun);
+  // засенчване в ъглите и под мебелите (само при високо качество)
+  let composer = null, gtao = null;
+  const makeComposer = () => {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    gtao = new GTAOPass(scene, camera, 300, 300);
+    gtao.updateGtaoMaterial({ radius: 70, distanceExponent: 2, thickness: 40, scale: 2, samples: 16, distanceFallOff: 1 });
+    gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+    gtao.blendIntensity = 0.9;
+    composer.addPass(gtao);
+    composer.addPass(new OutputPass());
+  };
+  if (hq) { try { makeComposer(); } catch (e) { console.warn(e); composer = null; } }
   const group = new THREE.Group(); scene.add(group);
   const T = 14;
 
+  let lamps = 0;
   let gen = 0, walk = false, cur = { doc, room }, rooms = []; // rooms: [{r, ox, oy}] за разходката
   const build = (doc, room) => {
-    group.clear(); const my = ++gen; cur = { doc, room };
+    group.clear(); lamps = 0; const my = ++gen; cur = { doc, room };
     if (walk) {
       const pos = layoutRooms(doc.rooms);
       rooms = doc.rooms.map((r) => ({ r, ox: pos[r.id].x, oy: pos[r.id].y }));
       for (const x of rooms) { const g = new THREE.Group(); g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
       const xs = rooms.flatMap((x) => [x.ox, x.ox + x.r.w]), zs = rooms.flatMap((x) => [x.oy, x.oy + x.r.d]);
-      aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...doc.rooms.map((r) => Number(r.h) || 260)));
+      aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...doc.rooms.map((r) => Number(r.h) || 260)), sunDir(room));
     } else {
       rooms = [{ r: room, ox: 0, oy: 0 }];
       buildRoom(doc, room, group, my, extraOf(doc, room));
-      aim(0, room.w, 0, room.d, Number(room.h) || 260);
+      aim(0, room.w, 0, room.d, Number(room.h) || 260, sunDir(room));
       controls.target.set(room.w / 2, 40, room.d / 2);
       const r = Math.max(room.w, room.d);
       if (!build.done) { camera.position.set(room.w / 2 + r * 0.55, r * 1.05, room.d + r * 0.75); build.done = true; }
       controls.update();
     }
   };
-  const aim = (x0, x1, z0, z1, H) => {
+  // слънцето влиза през най-големия прозорец (под ъгъл), иначе свети отгоре
+  const sunDir = (room) => {
+    const ws = (room.windows || []).slice().sort((a, b) => b.width - a.width);
+    if (!ws.length) return null;
+    const w = wallOf(room, ws[0].wall); const az = 0.35;
+    const out = [-w.n[0], -w.n[1]], c = Math.cos(az), s = Math.sin(az);
+    return [out[0] * c - out[1] * s, out[0] * s + out[1] * c];
+  };
+  const aim = (x0, x1, z0, z1, H, dir) => {
     const r = Math.max(x1 - x0, z1 - z0) / 2 + 100, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    sun.position.set(cx + r * 0.3, H * 3 + r, cz - r * 0.6); sun.target.position.set(cx, 0, cz); scene.add(sun.target);
-    const sc = sun.shadow.camera; sc.left = -r; sc.right = r; sc.top = r; sc.bottom = -r; sc.far = H * 8 + r * 4; sc.updateProjectionMatrix();
+    if (dir) sun.position.set(cx + dir[0] * r * 1.5, H + r * 1.1, cz + dir[1] * r * 1.5); else sun.position.set(cx + r * 0.3, H * 3 + r, cz - r * 0.6);
+    const R = r * 1.6; sun.target.position.set(cx, 0, cz); scene.add(sun.target);
+    const sc = sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.far = H * 8 + r * 4; sc.updateProjectionMatrix();
   };
 
   function buildRoom(doc, room, group, my, extraOps) {
     const H = Number(room.h) || 260;
     const fin = roomFinishes(doc, room);
     // под: цвят и шарка от материала (ламинат, плочки...), иначе неутрален
-    const floorMat = new THREE.MeshStandardMaterial({ color: dark ? 0x3a3128 : 0xd8c3a5, roughness: 0.8 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: dark ? 0x3a3128 : 0xd8c3a5, roughness: fin.floor && fin.floor.pat === 'tile' ? 0.32 : fin.floor && fin.floor.pat === 'wood' ? 0.55 : 0.85, envMapIntensity: 0.5 });
     const paintFloor = (c) => { const t = finTex(fin.floor, c); if (t) { t.repeat.set(1 / t.userData.p[0], 1 / t.userData.p[1]); floorMat.map = t; floorMat.color.set(0xffffff); } else floorMat.color.set(c); floorMat.needsUpdate = true; };
     if (fin.floor) paintFloor(fin.floor.color);
     // подът по формата на стаята (и Г-образна, и с коси стени); UV в см
@@ -67,15 +109,33 @@ export function mount3D(el, doc, room) {
     const wallBase = fin.walls ? fin.walls.color : (dark ? 0x5b635d : 0xf4f2ee);
     const wallMatFor = (w, hh, c = wallBase) => {
       const t = fin.walls && finTex(fin.walls, c);
-      const m = new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, roughness: fin.walls && fin.walls.pat === 'tile' ? 0.5 : 0.95, map: t || null });
-      if (t) t.repeat.set(w / t.userData.p[0], hh / t.userData.p[1]);
+      const pl = t ? null : plasterTex();
+      const m = new THREE.MeshStandardMaterial({ color: t ? 0xffffff : c, roughness: fin.walls && fin.walls.pat === 'tile' ? 0.35 : 0.92, map: t || pl, envMapIntensity: 0.45 });
+      if (t) t.repeat.set(w / t.userData.p[0], hh / t.userData.p[1]); else pl.repeat.set(w / 160, hh / 160);
       m.userData.dims = [w, hh]; wallMats.push(m); return m;
     };
-    const glass = new THREE.MeshStandardMaterial({ color: 0x9cc3df, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+    const glass = new THREE.MeshStandardMaterial({ color: 0xe8f2f8, transparent: true, opacity: 0.14, roughness: 0.2, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+    // первази, каси, рамки: бяло, леко гланцово
+    const trim = new THREE.MeshStandardMaterial({ color: dark ? 0x8d918c : 0xf6f4ef, roughness: 0.45 });
+    const sillMat = new THREE.MeshStandardMaterial({ color: dark ? 0x9a9690 : 0xece8e0, roughness: 0.3 });
+    // парче по стената: по дължината t0..t1, височина y0..y1, навътре в стаята s0..s1 (отрицателно = в самата стена)
+    const piece = (wl, t0, t1, y0, y1, s0, s1, mat, shadow = true) => {
+      if (t1 - t0 < 0.5 || y1 - y0 < 0.3) return;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(t1 - t0, y1 - y0, s1 - s0), mat), c = (t0 + t1) / 2, s = (s0 + s1) / 2;
+      m.position.set(wl.o[0] + wl.a[0] * c + wl.n[0] * s, (y0 + y1) / 2, wl.o[1] + wl.a[1] * c + wl.n[1] * s);
+      m.rotation.y = -Math.atan2(wl.a[1], wl.a[0]); m.castShadow = shadow; m.receiveShadow = true;
+      m.userData.wo = wl.o; m.userData.wn = wl.n; group.add(m);
+    };
     // таван: в разходката е затворен; при скосен таван горният ръб на стените следва скоса
     if (walk) {
-      const c = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: dark ? 0x4a504c : 0xfbfaf7, side: THREE.DoubleSide }));
+      const c = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: dark ? 0x4a504c : 0xfbfaf7, roughness: 0.95, side: THREE.DoubleSide }));
       c.rotation.x = -Math.PI / 2; c.position.y = H; group.add(c);
+    }
+    // топла лампа на тавана в средата на стаята
+    if (lamps < 8) {
+      lamps++;
+      const L = new THREE.PointLight(0xffd9b0, H * H * (walk ? 1.1 : 0.7), 0, 2);
+      L.position.set(room.w / 2, Math.min(H, ceilAt(room, room.w / 2, room.d / 2)) - 25, room.d / 2); group.add(L);
     }
     // стени: всяка разделена на сегменти около отворите; в изпъкналите ъгли се удължават с дебелината
     const box = (wl, t, w, h0, h1, mat, depth = T) => {
@@ -91,7 +151,10 @@ export function mount3D(el, doc, room) {
       const m = new THREE.Mesh(g, mat || wallMatFor(w, h1 - h0));
       m.position.set(wl.o[0] + wl.a[0] * c - wl.n[0] * T / 2, 0, wl.o[1] + wl.a[1] * c - wl.n[1] * T / 2);
       m.rotation.y = -Math.atan2(wl.a[1], wl.a[0]); m.castShadow = true; m.receiveShadow = true;
-      m.userData.wall = wl.key; m.userData.wo = wl.o; m.userData.wn = wl.n; group.add(m); return m;
+      m.userData.wall = wl.key; m.userData.wo = wl.o; m.userData.wn = wl.n; group.add(m);
+      // перваз по пода
+      if (h0 === 0 && !mat) piece(wl, Math.max(0, t), Math.min(wl.len, t + w), 0, 8, 0, 1.6, trim, false);
+      return m;
     };
     for (const wl of roomWalls(room)) {
       const mine = (d) => wallOf(room, d.wall).key === wl.key;
@@ -103,7 +166,21 @@ export function mount3D(el, doc, room) {
         box(wl, t, o.off - t, 0, H);
         box(wl, o.off, o.width, 0, o.lo);
         box(wl, o.off, o.width, o.hi, H);
-        if (o.glass) box(wl, o.off, o.width, o.lo, o.hi, glass, 2);
+        if (o.glass) {
+          const gl = box(wl, o.off, o.width, o.lo, o.hi, glass, 2); if (gl) gl.castShadow = false;
+          // рамка на прозореца, подпрозоречна дъска и каса от вътрешната страна
+          const a = o.off, b = o.off + o.width, mid = -T / 2, f = 5;
+          piece(wl, a, b, o.lo, o.lo + f, mid - 3, mid + 3, trim); piece(wl, a, b, o.hi - f, o.hi, mid - 3, mid + 3, trim);
+          piece(wl, a, a + f, o.lo, o.hi, mid - 3, mid + 3, trim); piece(wl, b - f, b, o.lo, o.hi, mid - 3, mid + 3, trim);
+          if (o.width > 110) piece(wl, (a + b) / 2 - 2.5, (a + b) / 2 + 2.5, o.lo, o.hi, mid - 3, mid + 3, trim);
+          piece(wl, a - 4, b + 4, o.lo - 3, o.lo, mid, 4, sillMat);
+          piece(wl, a - 5, a, o.lo, o.hi + 5, 0, 1.4, trim); piece(wl, b, b + 5, o.lo, o.hi + 5, 0, 1.4, trim); piece(wl, a, b, o.hi, o.hi + 5, 0, 1.4, trim);
+        } else if (!o.open) {
+          // каса на вратата
+          const a = o.off, b = o.off + o.width;
+          piece(wl, a - 6, a, 0, o.hi + 6, 0, 1.6, trim); piece(wl, b, b + 6, 0, o.hi + 6, 0, 1.6, trim); piece(wl, a - 6, b + 6, o.hi, o.hi + 6, 0, 1.6, trim);
+          piece(wl, a, a + 1.5, 0, o.hi, -T, 0, trim, false); piece(wl, b - 1.5, b, 0, o.hi, -T, 0, trim, false); piece(wl, a, b, o.hi - 1.5, o.hi, -T, 0, trim, false);
+        }
         t = Math.max(t, o.off + o.width);
       }
       box(wl, t, wl.len + (wl.ext[1] ? T : 0) - t, 0, H);
@@ -113,8 +190,11 @@ export function mount3D(el, doc, room) {
         const ht = hl ? d.off : d.off + d.width, hs = d.out ? -T : 0;
         const hx = wl.o[0] + wl.a[0] * ht + wl.n[0] * hs, hy = wl.o[1] + wl.a[1] * ht + wl.n[1] * hs;
         const v = [Math.cos(th) * dir * wl.a[0] + Math.sin(th) * sg * wl.n[0], Math.cos(th) * dir * wl.a[1] + Math.sin(th) * sg * wl.n[1]];
-        const L = d.width - 3, leaf = new THREE.Mesh(new THREE.BoxGeometry(L, 202, 4), new THREE.MeshStandardMaterial({ color: 0xc9b79c, roughness: 0.6 }));
-        leaf.position.set(hx + v[0] * (L / 2 + 1.5), 101, hy + v[1] * (L / 2 + 1.5)); leaf.rotation.y = -Math.atan2(v[1], v[0]); leaf.castShadow = true;
+        const L = d.width - 3, leaf = new THREE.Group();
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(L, 202, 4), new THREE.MeshStandardMaterial({ color: 0xd9ccb6, roughness: 0.5 })); slab.castShadow = true; slab.receiveShadow = true; leaf.add(slab);
+        const knobM = new THREE.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.25, metalness: 0.9 });
+        for (const z of [-3.5, 3.5]) { const k = new THREE.Mesh(new THREE.BoxGeometry(12, 2, 2), knobM); k.position.set(L / 2 - 9, -6, z); leaf.add(k); }
+        leaf.position.set(hx + v[0] * (L / 2 + 1.5), 101, hy + v[1] * (L / 2 + 1.5)); leaf.rotation.y = -Math.atan2(v[1], v[0]);
         group.add(leaf);
       }
     }
@@ -168,7 +248,7 @@ export function mount3D(el, doc, room) {
   }
   build(doc, room);
 
-  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
+  const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
   // стените между камерата и стаята се скриват, за да се вижда вътре (не и при разходка)
   const cut = () => { const c = camera.position; for (const o of group.children) { const wo = o.userData.wo; if (!wo) continue;
@@ -223,27 +303,34 @@ export function mount3D(el, doc, room) {
   let raf; const loop = () => {
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (walk) step(dt); else controls.update();
-    cut(); renderer.render(scene, camera); raf = requestAnimationFrame(loop);
+    cut(); if (composer) composer.render(dt); else renderer.render(scene, camera); raf = requestAnimationFrame(loop);
   };
   loop();
   return {
     update: (doc, room, newRoom) => { if (newRoom) build.done = false; build(doc, room); },
     setWalk: (on) => {
       if (on === walk) return; walk = on; controls.enabled = !on; keys.clear();
-      camera.fov = on ? 70 : 50; camera.updateProjectionMatrix();
+      camera.fov = on ? 70 : 50; camera.updateProjectionMatrix(); scene.background = on ? sky : bgPlain;
       build(cur.doc, cur.room);
       if (on) startAt(cur.room);
       else { build.done = false; build(cur.doc, cur.room); camera.rotation.set(0, 0, 0); }
     },
     joy: (x, y) => { joy.x = x; joy.y = y; },
-    dispose: () => { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); renderer.domElement.remove(); },
+    setQuality: (q) => {
+      hq = q === 'hi'; try { localStorage.setItem('rp.3dq', q); } catch (e) { /* */ }
+      renderer.setPixelRatio(Math.min(hq ? 2 : 1.25, devicePixelRatio));
+      if (hq && !composer) { try { makeComposer(); } catch (e) { console.warn(e); composer = null; } }
+      if (!hq && composer) { composer.dispose(); composer = null; gtao = null; }
+      resize();
+    },
+    dispose: () => { cancelAnimationFrame(raf); if (composer) composer.dispose(); envTex.dispose(); sky.dispose(); ro.disconnect(); controls.dispose(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); renderer.domElement.remove(); },
   };
 }
 
 // В разходката: врата на съседна стая, която минава през тази стена, отваря и нея.
 // отворите на съседите в общите стени: изрязват се и в тази стая
 function extraOf(doc, room) {
-  return foreignOps(doc, room).map((f) => ({ key: f.wall, off: f.off, width: f.width, ...(f.kind === 'window' ? { lo: 90, hi: 230, glass: true } : { lo: 0, hi: f.open ? Number(f.h) || 210 : 205 }) }));
+  return foreignOps(doc, room).map((f) => ({ key: f.wall, off: f.off, width: f.width, ...(f.kind === 'window' ? { lo: 90, hi: 230, glass: true } : { lo: 0, hi: f.open ? Number(f.h) || 210 : 205, open: f.open }) }));
 }
 function foreignDoors(me, all) {
   const T = 14;
@@ -264,6 +351,24 @@ function foreignDoors(me, all) {
     }
   }
   return out;
+}
+
+// лека неравност на мазилката (едва се вижда, но стената вече не е пластмасова)
+let plaster = null;
+function plasterTex() {
+  if (!plaster) {
+    const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), im = x.createImageData(N, N);
+    let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const g = new Float32Array(N * N); for (let i = 0; i < g.length; i++) g[i] = rnd();
+    for (let y = 0; y < N; y++) for (let xx = 0; xx < N; xx++) {
+      let v = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) v += g[((y + dy + N) % N) * N + ((xx + dx + N) % N)];
+      const c = 244 + (v / 9 - 0.5) * 18 + (g[y * N + xx] - 0.5) * 6, k = (y * N + xx) * 4;
+      im.data[k] = im.data[k + 1] = im.data[k + 2] = Math.max(0, Math.min(255, c)); im.data[k + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    plaster = new THREE.CanvasTexture(cv); plaster.wrapS = plaster.wrapT = THREE.RepeatWrapping; plaster.colorSpace = THREE.SRGBColorSpace;
+  }
+  const t = plaster.clone(); t.needsUpdate = true; return t;
 }
 
 // текстура за под/стена: дъски (20×120 см) или плочки в размера им; null за боя и мокет

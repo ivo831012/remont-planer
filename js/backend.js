@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611282333';
-import { uid } from './model.js?v=2611282333';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611282345';
+import { uid } from './model.js?v=2611282345';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;

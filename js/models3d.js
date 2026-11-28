@@ -1,26 +1,30 @@
 // Готови 3D модели по вид мебел, построени в точните размери на продукта.
 // Всеки модел е с център в средата на основата: ширина по X, дълбочина по Z (предната страна е към +Z).
 import * as THREE from '../vendor/three.module.js';
-export { KINDS, guessKind } from './model.js?v=2611282333';
+import { RoundedBoxGeometry } from '../vendor/jsm/geometries/RoundedBoxGeometry.js';
+export { KINDS, guessKind } from './model.js?v=2611282345';
 
 const DEF_COLOR = { sofa: '#7E8A86', corner: '#7E8A86', armchair: '#8C7F72', table: '#B08A63', desk: '#C9A97F', chair: '#9C7B57', bed: '#D9D2C5',
   wardrobe: '#E6E1D8', cabinet: '#D7CDBE', nightstand: '#C9A97F', shelf: '#C9A97F', tv: '#1E2124', fridge: '#E9ECEE', washer: '#F2F3F4',
   oven: '#3A3D40', bath: '#F4F5F6', shower: '#DDE7EC', sink: '#F4F5F6', toilet: '#F4F5F6', kitchen: '#E3DDD2', ac: '#F2F3F4', box: '#B8C2BA' };
 
-import { imageColor } from './imgcolor.js?v=2611282333';
+import { imageColor } from './imgcolor.js?v=2611282345';
 export { imageColor };
 
-const M = (color, rough = 0.75, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+const M = (color, rough = 0.75, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMapIntensity: metal ? 1 : new THREE.Color(color).getHSL({}).l < 0.25 ? 0.25 : 0.6 });
 function shade(c, k) { const col = new THREE.Color(c); return k > 0 ? col.lerp(new THREE.Color(0xffffff), k) : col.lerp(new THREE.Color(0x000000), -k); }
 
 export function buildModel(kind, w, d, h, color, top) {
   const g = new THREE.Group();
+  const soft = ['sofa', 'armchair', 'corner', 'bed'].includes(kind);
   const base = color || DEF_COLOR[kind] || DEF_COLOR.box;
-  const main = M(base), dark = M(shade(base, -0.35)), light = M(shade(base, 0.25)), metal = M('#8A8F94', 0.35, 0.6), black = M('#1E2124', 0.4);
+  const fr = soft ? 0.95 : 0.6, main = M(base, fr), dark = M(shade(base, -0.35), fr), light = M(shade(base, 0.25), fr), metal = M('#8A8F94', 0.35, 0.6), black = M('#1E2124', 0.4);
   const white = M('#F4F5F6', 0.3), glass = new THREE.MeshStandardMaterial({ color: 0x9cc3df, transparent: true, opacity: 0.3, roughness: 0.1 });
   const B = (x, y, z, sx, sy, sz, mat = main, round = false) => {
     if (sx <= 0 || sy <= 0 || sz <= 0) return;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
+    // заоблени ръбове: меките мебели повече, корпусите съвсем малко
+    const lim = Math.min(sx, sy, sz), r = soft ? Math.min(7, lim * 0.3) : Math.min(1.2, lim * 0.2);
+    const m = new THREE.Mesh(r > 0.3 ? new RoundedBoxGeometry(sx, sy, sz, soft ? 3 : 1, r) : new THREE.BoxGeometry(sx, sy, sz), mat);
     m.position.set(x, y + sy / 2, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
   };
   const C = (x, y, z, r, len, mat, axis = 'y') => {
@@ -111,7 +115,7 @@ export function buildModel(kind, w, d, h, color, top) {
       const sh = Math.min(h, w * 0.6), standH = Math.max(0, h - sh);
       if (standH > 2) { B(0, 0, 0, w * 0.3, 2, Math.max(15, d), metal); B(0, 2, 0, 4, standH - 2, 3, metal); }
       B(0, standH, 0, w, sh, Math.max(3, Math.min(6, d)), black);
-      B(0, standH + 2, Math.max(3, Math.min(6, d)) / 2 + 0.2, w - 4, sh - 4, 0.3, M('#2B3A4A', 0.15, 0.3));
+      B(0, standH + 2, Math.max(3, Math.min(6, d)) / 2 + 0.2, w - 4, sh - 4, 0.3, M('#161c22', 0.12, 0));
       break;
     }
     case 'fridge': {
