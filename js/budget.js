@@ -1,7 +1,8 @@
 // Разбивка на бюджета: по категории или по стаи; клик на група показва отделните позиции.
 import { html, useState } from '../vendor/preact-htm.js';
-import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num } from './model.js?v=2611282345';
-import { Modal } from './ui.js?v=2611282345';
+import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num } from './model.js?v=2611282348';
+import { Modal } from './ui.js?v=2611282348';
+import { printBudget } from './printout.js?v=2611282348';
 
 export function budgetRows(doc) {
   const roomName = (id) => (doc.rooms.find((r) => r.id === id) || {}).name || 'Целия апартамент';
@@ -38,7 +39,7 @@ export function BudgetModal({ doc, onClose, onEditBudget, onOpenItem, onOpenCrew
   const total = groups.reduce((s, g) => s + g.total, 0);
   const M = (v) => money(v, doc);
   const left = (Number(doc.budget) || 0) - total;
-  return html`<${Modal} title="Разбивка на бюджета" onClose=${onClose} footer=${html`${onEditBudget ? html`<button class="btn" onClick=${onEditBudget}>Промени бюджета</button>` : null}<button class="btn pri" onClick=${onClose}>Затвори</button>`}>
+  return html`<${Modal} title="Разбивка на бюджета" onClose=${onClose} footer=${html`<button class="btn" onClick=${() => printBudget(doc, by)}>🖨 Отпечатай</button>${onEditBudget ? html`<button class="btn" onClick=${onEditBudget}>Промени бюджета</button>` : null}<button class="btn pri" onClick=${onClose}>Затвори</button>`}>
     <div class="bud-top">
       <div><span class="mu">Общо</span><b class="num">${M(total)}</b></div>
       ${doc.budget ? html`<div><span class="mu">Бюджет</span><b class="num">${M(doc.budget)}</b></div>
