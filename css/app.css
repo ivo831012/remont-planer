@@ -179,6 +179,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .fur.waf rect.b{stroke:var(--wa)}
 .plan .fur text{fill:var(--fg);font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .plan .fur text.sz{fill:var(--ac);font-weight:700}
+.plan .fur.mnt rect.b{fill:var(--item);fill-opacity:.55;stroke-dasharray:6 4}
 .plan .selbox{fill:none;stroke:var(--ac);stroke-dasharray:8 6;stroke-width:1.5}
 .plan .handle{fill:var(--sf);stroke:var(--ac);stroke-width:2.5;cursor:pointer}
 .plan .opening{cursor:pointer}
@@ -371,3 +372,4 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan.ov .ovwin{fill:var(--plan-bg)}
 .plan.ov .ovname{font-weight:700;fill:var(--fg);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px;stroke-linejoin:round}
 .plan.ov .ovsz{fill:var(--mu);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px}
+.plan .wfin{fill:none;stroke-width:6;vector-effect:non-scaling-stroke;stroke-opacity:.9}

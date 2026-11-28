@@ -1,7 +1,7 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
 import * as B from './backend.js';
-import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
+import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
 import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js';
 import { Plan2D } from './plan2d.js';
 import { ImportModal } from './importplan.js';
@@ -191,7 +191,7 @@ export function Workspace({ pid, user }) {
       <div class="seg">${doc.rooms.length > 1 ? html`<button class=${mode === 'all' ? 'on' : ''} onClick=${() => setMode('all')} title="Целият имот">${I.plan()} Всички стаи</button>` : null}<button class=${mode === '2d' ? 'on' : ''} onClick=${() => setMode('2d')}>2D план</button><button class=${mode === '3d' ? 'on' : ''} onClick=${() => setMode('3d')}>${I.cube()} 3D</button></div>
       ${canEdit && mode !== '3d' ? html`<button class="btn sm ghost" onClick=${undo} disabled=${!hist.current.length} title="Назад (Ctrl+Z)">↶</button><button class="btn sm ghost" onClick=${redo} disabled=${!future.current.length} title="Напред">↷</button>` : null}
       <span class="grow"></span>
-      ${mode === 'all' ? html`<span class="mu" style="font-size:12.5px">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м² · мрежа 10 см</span>` : null}
+      ${mode === 'all' ? html`<span class="mu" style="font-size:12.5px">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()} · мрежа 10 см</span>` : null}
     </div>
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`

@@ -5,7 +5,7 @@ import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQt
 import { I, toast, Modal, NumIn, TextIn } from './ui.js';
 import { parseDims, parsePrice } from './model.js';
 import { bookmarkletHref } from './bookmarklet.js';
-import { KINDS, guessKind } from './model.js';
+import { KINDS, guessKind, finishOf } from './model.js';
 import { roleName } from './app.js';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -145,6 +145,17 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
       <div class="row"><span class="mu" style="font-size:12.5px">Заема ${num(((Number(e.w) || 0) * (Number(e.d) || 0)) / 10000, 2)} м²</span><span class="grow"></span>
         ${canEdit && it.placed ? html`<button class="btn sm" onClick=${() => rotate(it.id)}>${I.rot()} Завърти</button>` : null}</div>
     </div>` : null}
+
+    ${it.cat === 'material' ? (() => { const f = finishOf(it); return html`<div class="box">
+      <div class="box-h">Покритие в стаята</div>
+      <div class="grid2">
+        <label class="fld"><span>Къде се вижда</span><select class="in" disabled=${dis} value=${f ? f.surf : 'none'} onChange=${(ev) => { const v = ev.target.value; P(v === 'none' ? { surface: 'none' } : { surface: v, ...(it.qtyAuto || it.unit === 'м²' ? { qtyAuto: v, unit: 'м²' } : {}) }); }}>
+          <option value="none">Никъде (само в бюджета)</option><option value="floor">Под</option><option value="walls">Стени</option></select></label>
+        <label class="fld"><span>Цвят</span><div class="copy"><input class="in" type="color" style="padding:3px;width:54px;flex:none" disabled=${dis || !f} value=${it.color || (f ? f.color : '#d6d2ca')} onChange=${(ev) => P({ color: ev.target.value })}/>
+          ${it.color && canEdit ? html`<button class="btn sm" onClick=${() => P({ color: '' })}>по името</button>` : null}</div></label>
+      </div>
+      <span class="mu" style="font-size:12.5px">${f ? `Показва се на плана и в 3D като ${f.pat === 'wood' ? 'дъски' : f.pat === 'tile' ? `плочки ${f.tw}×${f.td} см` : f.pat === 'carpet' ? 'мокет' : 'боя'}. Размер на плочките пиши в името, напр. „Гранитогрес 60x120“.` : 'Избери „Под“ или „Стени“, за да се вижда в стаята.'}</span>
+    </div>`; })() : null}
 
     <div class="box">
       <div class="box-h">Доставка ${eta ? html`<span class="mu" style="font-weight:600;font-size:13px">${fDateLong(eta)}</span>` : null}</div>
@@ -425,7 +436,7 @@ export function AddItemModal({ doc, room, onClose, onAdd }) {
   const isPhys = p.cat === 'furniture' || p.cat === 'appliance' || p.cat === 'other';
   const go = () => {
     const x = { ...p, name: p.name.trim() || (p.cat === 'material' ? 'Материал' : 'Нова позиция') };
-    if (!isPhys) { x.placed = false; if (p.cat === 'material' && p.unit === 'м²') x.qtyAuto = 'floor'; }
+    if (!isPhys) { x.placed = false; if (p.cat === 'material' && p.unit === 'м²') { const f = finishOf({ cat: 'material', name: x.name }); x.qtyAuto = f ? f.surf : 'floor'; } }
     if (x.placed) { x.x = Math.max(0, Math.round((room.w - x.w) / 2)); x.y = Math.max(0, Math.round((room.d - x.d) / 2)); }
     onAdd([x]);
   };

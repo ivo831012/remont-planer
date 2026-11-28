@@ -74,7 +74,7 @@ export function newProject(name = 'Моят ремонт') {
     newItem({ roomId: hol.id, name: 'Ъглов диван', store: 'IKEA', price: 1290, w: 280, d: 170, h: 85, days: 35, placed: true, x: 160, y: 220 }),
     newItem({ roomId: hol.id, name: 'Холна маса', store: 'IKEA', price: 129, w: 110, d: 60, h: 45, days: 5, placed: true, x: 220, y: 130, status: 'ordered', orderedAt: today }),
     newItem({ roomId: hol.id, name: 'ТВ шкаф', store: 'Jysk', price: 219, w: 180, d: 40, h: 50, days: 7, placed: true, x: 170, y: 5 }),
-    newItem({ roomId: hol.id, cat: 'appliance', name: 'Телевизор 65"', store: 'Технополис', price: 899, w: 145, d: 10, h: 85, days: 2, placed: false, watts: 110, hours: 4 }),
+    newItem({ roomId: hol.id, cat: 'appliance', name: 'Телевизор 65"', store: 'Технополис', price: 899, w: 145, d: 10, h: 85, days: 2, placed: true, x: 188, y: 20, watts: 110, hours: 4 }),
     newItem({ roomId: hol.id, cat: 'material', name: 'Ламинат', store: 'Praktiker', price: 13, unit: 'м²', qtyAuto: 'floor', days: 3, placed: false }),
   ];
   return {
@@ -189,9 +189,11 @@ export function computeAll(doc) {
       const A = placedRect(placed[a]);
       if (A.x < -1 || A.y < -1 || A.x + A.w > r.w + 1 || A.y + A.d > r.d + 1) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} излиза извън стаята (${r.name})` });
       for (let b = a + 1; b < placed.length; b++) {
+        if (isMounted(placed[a]) || isMounted(placed[b])) continue; // телевизор върху шкаф, климатик на стената
         if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
       }
       for (const dr of r.doors || []) {
+        if (guessKind(placed[a], eff(placed[a]).name) === 'ac') continue;
         if (rectsOverlap(A, doorRect(r, dr), 2)) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
       }
     }
@@ -267,3 +269,36 @@ export function guessKind(it, name) {
   return 'box';
 }
 
+
+// Телевизорът стои върху мебел или на стената, климатикът е горе на стената: не се броят за застъпване.
+export function isMounted(it) { const k = guessKind(it, eff(it).name); return k === 'tv' || k === 'ac'; }
+
+// ---------- Покрития: под и стени от материалите в стаята ----------
+const COLORW = [[/бял|бяло|white/, '#ecebe6'], [/черн|black/, '#34342f'], [/антрацит|графит/, '#4a4d50'], [/сив|grey|gray|бетон/, '#a3a39e'],
+  [/беж|крем|пясъч|слонова/, '#d8c6a6'], [/венге/, '#4a3426'], [/орех|walnut/, '#7a5236'], [/бук/, '#c9925f'], [/дъб|oak/, '#c8a273'],
+  [/син|blue/, '#7d9cbc'], [/зелен|маслин|мента/, '#8fae8f'], [/жълт/, '#e2c86a'], [/червен|теракот/, '#b4614b'], [/розов|пудра/, '#dcb4ae'], [/мрамор|marble/, '#e6e3de']];
+const DEF = { wood: '#c49a6c', tile: '#d6d2ca', carpet: '#a9a299', paint: '#efe9df' };
+export function finishOf(it) {
+  if (it.cat !== 'material' || it.surface === 'none') return null;
+  const e = eff(it), n = (e.name || '').toLowerCase();
+  let pat = /ламинат|паркет|дюшеме|дърв|винил|spc|lvt/.test(n) ? 'wood' : /плочк|теракот|гранитогрес|фаянс|мрамор|tile/.test(n) ? 'tile'
+    : /мокет|килим/.test(n) ? 'carpet' : /боя|латекс|тапет|мазил|шпакл|paint/.test(n) ? 'paint' : null;
+  const surf = it.surface === 'floor' || it.surface === 'walls' ? it.surface : it.qtyAuto === 'floor' || it.qtyAuto === 'walls' ? it.qtyAuto
+    : /фаянс|боя|латекс|тапет|стен|мазил|шпакл/.test(n) ? 'walls' : pat && pat !== 'paint' ? 'floor' : null;
+  if (!surf) return null;
+  if (!pat) pat = surf === 'walls' ? 'paint' : 'tile';
+  let tw = 60, td = 60;
+  const m = n.match(/(\d{2,4})\s*[x×х*]\s*(\d{2,4})/);
+  if (m) { let a = +m[1], b = +m[2]; if (a > 200 || b > 200) { a /= 10; b /= 10; } if (a >= 5 && b >= 5) { tw = a; td = b; } }
+  else if (/фаянс/.test(n)) { tw = 25; td = 40; }
+  const cw = COLORW.find(([re]) => re.test(n));
+  return { id: it.id, name: e.name, surf, pat, tw, td, color: it.color || (cw ? cw[1] : DEF[pat]), sure: !!(it.color || cw), img: e.img };
+}
+export function roomFinishes(doc, room) {
+  const out = { floor: null, walls: null };
+  for (const it of doc.items) {
+    if (it.roomId !== room.id) continue;
+    const f = finishOf(it); if (f && !out[f.surf]) out[f.surf] = f;
+  }
+  return out;
+}

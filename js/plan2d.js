@@ -1,6 +1,7 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num } from './model.js';
+import { eff, footprint, num, roomFinishes, isMounted } from './model.js';
+import { imageColor } from './imgcolor.js';
 import { I } from './ui.js';
 
 const T = 14; // дебелина на стената, см
@@ -56,6 +57,11 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   }, [vb != null]);
 
   const items = doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work');
+  // покрития (под, стени) от материалите в стаята
+  const fin = roomFinishes(doc, room);
+  const [imgC, setImgC] = useState({});
+  useEffect(() => { for (const f of [fin.floor, fin.walls]) if (f && !f.sure && f.img && !(f.img in imgC)) imageColor(f.img).then((c) => setImgC((o) => ({ ...o, [f.img]: c }))); }, [fin.floor && fin.floor.img, fin.walls && fin.walls.img]);
+  const colOf = (f) => (f ? (!f.sure && imgC[f.img]) || f.color : null);
 
   const onDownItem = (e, it) => {
     e.stopPropagation();
@@ -167,7 +173,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     const maxChars = Math.max(3, Math.floor(f.w / (fs * 0.62)));
     const label = name.length > maxChars ? name.slice(0, maxChars - 1) + '…' : name;
     const showLabel = f.d > fs * 1.4;
-    return html`<g class=${'fur' + (sel ? ' sel' : '') + (fl === 'bad' ? ' badf' : fl === 'wa' ? ' waf' : '') + (drag && drag.id === it.id ? ' drag' : '')}
+    return html`<g class=${'fur' + (isMounted(it) ? ' mnt' : '') + (sel ? ' sel' : '') + (fl === 'bad' ? ' badf' : fl === 'wa' ? ' waf' : '') + (drag && drag.id === it.id ? ' drag' : '')}
         transform=${`translate(${it.x || 0},${it.y || 0})`} onPointerDown=${(ev) => onDownItem(ev, it0)}>
       ${sel ? html`<rect class="selbox" x="-8" y="-8" width=${f.w + 16} height=${f.d + 16} rx="12" vector-effect="non-scaling-stroke"/>` : null}
       ${(() => { const r = ((it.rot || 0) % 360 + 360) % 360, i = 5; const L = r === 0 ? [i, f.d - i, f.w - i, f.d - i] : r === 90 ? [i, i, i, f.d - i] : r === 180 ? [i, i, f.w - i, i] : [f.w - i, i, f.w - i, f.d - i];
@@ -184,7 +190,9 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       onPointerDown=${onDownBg} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp} role="img" aria-label=${`План на ${room.name}`}>
     <rect class="wall" x=${-T} y=${-T} width=${room.w + 2 * T} height=${room.d + 2 * T}/>
     <rect class="floor" x="0" y="0" width=${room.w} height=${room.d}/>
-    ${grid}
+    ${fin.floor ? html`<defs>${finPattern('fin-' + room.id, fin.floor, colOf(fin.floor))}</defs><rect x="0" y="0" width=${room.w} height=${room.d} fill=${`url(#fin-${room.id})`} opacity="0.9"/>` : null}
+    ${fin.walls ? html`<rect class="wfin" x="3" y="3" width=${room.w - 6} height=${room.d - 6} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></rect>` : null}
+    <g opacity=${fin.floor ? 0.3 : 1}>${grid}</g>
     ${openings}
     ${furn}
     <g>
@@ -210,4 +218,16 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     <button class="btn icon" onClick=${() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Отдалечи">${I.zout()}</button>
     <button class="btn icon" onClick=${fit} aria-label="Цялата стая">${I.fit()}</button>
   </div>`;
+}
+
+// шарка на пода: дъски или плочки в реален размер (см)
+function finPattern(id, f, c) {
+  const ln = { 'vector-effect': 'non-scaling-stroke' };
+  if (f.pat === 'wood') return html`<pattern id=${id} patternUnits="userSpaceOnUse" width="240" height="40">
+    <rect width="240" height="40" fill=${c}/><rect y="20" width="240" height="20" fill="#000" fill-opacity="0.05"/>
+    <path d="M0 20H240M0 40H240M0 0V20M120 0V20M60 20V40M180 20V40" stroke="#3a2814" stroke-opacity="0.45" stroke-width="1" fill="none" ...${ln}/></pattern>`;
+  if (f.pat === 'tile') return html`<pattern id=${id} patternUnits="userSpaceOnUse" width=${f.tw} height=${f.td}>
+    <rect width=${f.tw} height=${f.td} fill=${c}/>
+    <path d=${`M0 0H${f.tw}M0 0V${f.td}`} stroke="#000" stroke-opacity="0.22" stroke-width="1.2" fill="none" ...${ln}/></pattern>`;
+  return html`<pattern id=${id} patternUnits="userSpaceOnUse" width="10" height="10"><rect width="10" height="10" fill=${c}/></pattern>`;
 }
