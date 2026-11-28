@@ -146,6 +146,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .it-r{text-align:right}
 .list-f{display:flex;justify-content:space-between;padding:12px 16px;border-top:1px solid var(--ln);font-weight:800;font-size:15px}
 .empty{padding:28px 18px;text-align:center;color:var(--mu);display:grid;gap:10px;justify-items:center}
+.empty>svg{width:36px;height:36px;opacity:.6}
 
 .stage{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:0;min-width:0}
 .stage-h{display:flex;align-items:center;gap:8px;padding:10px 14px;flex-wrap:wrap}
@@ -192,9 +193,9 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 
 /* Десен панел */
 .side{background:var(--sf);border-left:1px solid var(--ln);display:grid;grid-template-rows:auto 1fr;min-height:0}
-.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--ln);overflow-x:auto;scrollbar-width:none}
+.tabs{display:flex;flex-wrap:wrap;gap:0 2px;padding:0 8px;border-bottom:1px solid var(--ln)}
 .tabs::-webkit-scrollbar{display:none}
-.tab{height:44px;padding:0 10px;border:0;background:none;font-weight:600;color:var(--mu);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab{height:40px;padding:0 8px;font-size:13.5px;border:0;background:none;font-weight:600;color:var(--mu);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
 .tab.on{color:var(--fg);border-bottom-color:var(--fg)}
 .side-b{overflow:auto;padding:16px;display:grid;gap:14px;align-content:start;min-height:0}
 .ins-h{display:flex;gap:14px;align-items:center}
