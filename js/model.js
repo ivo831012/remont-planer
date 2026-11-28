@@ -93,9 +93,49 @@ export function eff(it) {
   return it;
 }
 
-export function roomArea(r) { return (r.w * r.d) / 10000; }
+// ---------- Геометрия на стаята ----------
+// Стаята е правоъгълник w×d или многоъгълник room.poly ([[x,y],...] в см, в рамките 0..w, 0..d).
+export function roomPoly(r) { return r.poly && r.poly.length >= 3 ? r.poly : [[0, 0], [r.w, 0], [r.w, r.d], [0, r.d]]; }
+export const polyArea = (P) => Math.abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+export function inPoly(P, x, y) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+    const [xi, yi] = P[i], [xj, yj] = P[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+}
+// Стените: o = начало, a = посока по стената, n = нормала навътре в стаята, len = дължина.
+// Правоъгълна стая: n, e, s, w (отместването е от горния или левия ъгъл). Многоъгълна: p0, p1... по реда на точките.
+export function roomWalls(r) {
+  if (!(r.poly && r.poly.length >= 3)) return [
+    { key: 'n', o: [0, 0], a: [1, 0], n: [0, 1], len: r.w, ext: [1, 1] }, { key: 'e', o: [r.w, 0], a: [0, 1], n: [-1, 0], len: r.d, ext: [1, 1] },
+    { key: 's', o: [0, r.d], a: [1, 0], n: [0, -1], len: r.w, ext: [1, 1] }, { key: 'w', o: [0, 0], a: [0, 1], n: [1, 0], len: r.d, ext: [1, 1] }];
+  const P = r.poly, N = P.length, out = [];
+  for (let i = 0; i < N; i++) {
+    const p = P[i], q = P[(i + 1) % N], dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy) || 1;
+    const a = [dx / len, dy / len]; let n = [-a[1], a[0]];
+    if (!inPoly(P, p[0] + dx / 2 + n[0] * 2, p[1] + dy / 2 + n[1] * 2)) n = [-n[0], -n[1]];
+    out.push({ key: 'p' + i, o: p, a, n, len });
+  }
+  // удължаване в изпъкналите ъгли, за да няма дупки между стените в 3D
+  for (let i = 0; i < N; i++) { const w = out[i], pv = out[(i + N - 1) % N], nx = out[(i + 1) % N];
+    w.ext = [pv.a[0] * w.n[0] + pv.a[1] * w.n[1] < -0.01 || (w.a[0] * pv.n[0] + w.a[1] * pv.n[1]) > 0.01 ? 1 : 0, (nx.a[0] * w.n[0] + nx.a[1] * w.n[1]) > 0.01 ? 1 : 0]; }
+  return out;
+}
+export function wallOf(r, key) {
+  const ws = roomWalls(r), w = ws.find((x) => x.key === key);
+  if (w) return w;
+  const t = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[key] || [0, -1];
+  return ws.reduce((b, x) => { const sc = (x.n[0] * t[0] + x.n[1] * t[1]) * 1000 + x.len; return !b || sc > b.sc ? { ...x, sc } : b; }, null);
+}
+export const WALLN = { n: 'горна', s: 'долна', w: 'лява', e: 'дясна' };
+export const wallName = (key) => WALLN[key] ? WALLN[key] + ' стена' : 'стена ' + (Number(String(key).slice(1)) + 1);
+export function longestWalls(r) { return roomWalls(r).slice().sort((a, b) => b.len - a.len); }
+
+export function roomArea(r) { return polyArea(roomPoly(r)) / 10000; }
 export function wallArea(r) {
-  const per = 2 * (r.w + r.d) / 100;
+  const per = roomWalls(r).reduce((s, w) => s + w.len, 0) / 100;
   const holes = (r.doors || []).reduce((s, d) => s + d.width * 205, 0) + (r.windows || []).reduce((s, w) => s + w.width * 140, 0);
   return Math.max(0, per * (r.h || 260) / 100 - holes / 10000);
 }
@@ -136,13 +176,10 @@ export function itemEta(it) {
 const rectsOverlap = (a, b, pad = 0) => a.x < b.x + b.w - pad && a.x + a.w - pad > b.x && a.y < b.y + b.d - pad && a.y + a.d - pad > b.y;
 
 export function doorRect(r, dr) {
-  const W = dr.width;
-  switch (dr.wall) {
-    case 'n': return { x: dr.off, y: 0, w: W, d: W };
-    case 's': return { x: dr.off, y: r.d - W, w: W, d: W };
-    case 'w': return { x: 0, y: dr.off, w: W, d: W };
-    default: return { x: r.w - W, y: dr.off, w: W, d: W };
-  }
+  const W = wallOf(r, dr.wall), L = dr.width;
+  const pts = [[dr.off, 0], [dr.off + L, 0], [dr.off, L], [dr.off + L, L]].map(([t, s]) => [W.o[0] + W.a[0] * t + W.n[0] * s, W.o[1] + W.a[1] * t + W.n[1] * s]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), d: Math.max(...ys) - Math.min(...ys) };
 }
 
 export function placedRect(it) { const f = footprint(it); return { x: Number(it.x) || 0, y: Number(it.y) || 0, w: f.w, d: f.d }; }
@@ -187,7 +224,9 @@ export function computeAll(doc) {
     const placed = doc.items.filter((i) => i.roomId === r.id && i.placed);
     for (let a = 0; a < placed.length; a++) {
       const A = placedRect(placed[a]);
-      if (A.x < -1 || A.y < -1 || A.x + A.w > r.w + 1 || A.y + A.d > r.d + 1) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} излиза извън стаята (${r.name})` });
+      const outside = r.poly && r.poly.length >= 3 ? [[A.x + 1, A.y + 1], [A.x + A.w - 1, A.y + 1], [A.x + 1, A.y + A.d - 1], [A.x + A.w - 1, A.y + A.d - 1]].some(([x, y]) => !inPoly(r.poly, x, y))
+        : A.x < -1 || A.y < -1 || A.x + A.w > r.w + 1 || A.y + A.d > r.d + 1;
+      if (outside) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} излиза извън стаята (${r.name})` });
       for (let b = a + 1; b < placed.length; b++) {
         if (isMounted(placed[a]) || isMounted(placed[b])) continue; // телевизор върху шкаф, климатик на стената
         if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });

@@ -1,7 +1,7 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea } from './model.js';
+import { footprint, num, roomArea, roomPoly, wallOf } from './model.js';
 import { I } from './ui.js';
 
 const T = 14, GAP = 60, SNAP = 22;
@@ -105,8 +105,8 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
     const big = r.d > fs * 3.2 && r.w > sz.length * fs * 0.9 * 0.56;
     return html`<g class=${'ovroom' + (cur ? ' cur' : '') + (drag && drag.id === r.id && drag.moved ? ' drag' : '')} transform=${`translate(${p.x},${p.y})`}
         onPointerDown=${(e) => onDownRoom(e, r)} role="button" aria-label=${'Отвори ' + r.name}>
-      <rect class="wall" x=${-T} y=${-T} width=${r.w + 2 * T} height=${r.d + 2 * T}/>
-      <rect class="ovfloor" x="0" y="0" width=${r.w} height=${r.d}/>
+      <polygon class="wall" points=${roomPoly(r).map((q) => q.join(',')).join(' ')} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
+      <polygon class="ovfloor" points=${roomPoly(r).map((q) => q.join(',')).join(' ')}/>
       ${op}
       ${its.map((it) => { const f = footprint(it); return html`<rect class="ovfur" x=${it.x || 0} y=${it.y || 0} width=${f.w} height=${f.d} rx="4"/>`; })}
       <text class="ovname" x=${r.w / 2} y=${r.d / 2 - (big ? fs * 0.25 : -fs * 0.35)} font-size=${nfs}>${r.name}</text>
@@ -127,12 +127,11 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
 
 // врата или прозорец като отрязък в стената
 function seg(r, o, cls) {
+  const W = wallOf(r, o.wall); if (!W) return null;
+  const P = (t, k) => [W.o[0] + W.a[0] * t + W.n[0] * k, W.o[1] + W.a[1] * t + W.n[1] * k];
   const a = o.off, b = o.off + o.width;
-  const R = { n: [a, -T, o.width, T], s: [a, r.d, o.width, T], w: [-T, a, T, o.width], e: [r.w, a, T, o.width] }[o.wall];
-  if (!R) return null;
-  if (cls === 'win-l') {
-    const mid = { n: [a, -T / 2, b, -T / 2], s: [a, r.d + T / 2, b, r.d + T / 2], w: [-T / 2, a, -T / 2, b], e: [r.w + T / 2, a, r.w + T / 2, b] }[o.wall];
-    return html`<rect class="ovwin" x=${R[0]} y=${R[1]} width=${R[2]} height=${R[3]}/><line class="win-l" x1=${mid[0]} y1=${mid[1]} x2=${mid[2]} y2=${mid[3]} vector-effect="non-scaling-stroke"/>`;
-  }
-  return html`<rect class="ovdoor" x=${R[0]} y=${R[1] - 0.5} width=${R[2]} height=${R[3] + 1}/>`;
+  const quad = [P(a, -T - 0.5), P(b, -T - 0.5), P(b, 0.5), P(a, 0.5)].map((q) => q.join(',')).join(' ');
+  if (cls === 'win-l') { const m0 = P(a, -T / 2), m1 = P(b, -T / 2);
+    return html`<polygon class="ovwin" points=${quad}/><line class="win-l" x1=${m0[0]} y1=${m0[1]} x2=${m1[0]} y2=${m1[1]} vector-effect="non-scaling-stroke"/>`; }
+  return html`<polygon class="ovdoor" points=${quad}/>`;
 }

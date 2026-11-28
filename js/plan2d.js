@@ -1,17 +1,11 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted } from './model.js';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly } from './model.js';
 import { imageColor } from './imgcolor.js';
 import { I } from './ui.js';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
-const WALLS = {
-  n: (r) => ({ o: [0, 0], a: [1, 0], n: [0, 1], len: r.w }),
-  s: (r) => ({ o: [0, r.d], a: [1, 0], n: [0, -1], len: r.w }),
-  w: (r) => ({ o: [0, 0], a: [0, 1], n: [1, 0], len: r.d }),
-  e: (r) => ({ o: [r.w, 0], a: [0, 1], n: [-1, 0], len: r.d }),
-};
 const P = (W, t, s) => [W.o[0] + W.a[0] * t + W.n[0] * s, W.o[1] + W.a[1] * t + W.n[1] * s];
 const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
@@ -104,7 +98,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       setDrag({ id: g.id, x: nx, y: ny });
     } else if (g.type === 'op') {
       const [x, y] = toCm(e);
-      const W = WALLS[g.wall](room);
+      const W = wallOf(room, g.wall);
       const d = (x - g.sx) * W.a[0] + (y - g.sy) * W.a[1];
       const off = Math.max(0, Math.min(W.len - g.width, Math.round((g.off + d) / SNAP) * SNAP));
       g.moved = true; g.newOff = off;
@@ -135,6 +129,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
 
   if (!vb) return html`<svg class="plan" ref=${svgRef}></svg>`;
   const fs = 13 / pxPerCm; // размер на шрифта в см, за да е ~13px
+  const poly = pts(roomPoly(room));
   const grid = [];
   for (let x = 0; x <= room.w; x += 10) grid.push(html`<line class=${x % 100 ? 'grid1' : 'grid2'} x1=${x} y1="0" x2=${x} y2=${room.d} vector-effect="non-scaling-stroke"/>`);
   for (let y = 0; y <= room.d; y += 10) grid.push(html`<line class=${y % 100 ? 'grid1' : 'grid2'} x1="0" y1=${y} x2=${room.w} y2=${y} vector-effect="non-scaling-stroke"/>`);
@@ -142,7 +137,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const openings = [];
   for (const w of room.windows || []) {
     const op = drag && drag.id === w.id ? { ...w, off: drag.off } : w;
-    const W = WALLS[op.wall](room);
+    const W = wallOf(room, op.wall);
     openings.push(html`<g class=${'opening' + (selId === 'o:' + w.id ? ' sel' : '')} onPointerDown=${(e) => onDownOpening(e, 'windows', w)}>
       <polygon class="win" points=${rectPoly(W, op.off, op.off + op.width, -T, 0)}/>
       <line class="win-l" x1=${P(W, op.off, -T / 2)[0]} y1=${P(W, op.off, -T / 2)[1]} x2=${P(W, op.off + op.width, -T / 2)[0]} y2=${P(W, op.off + op.width, -T / 2)[1]} vector-effect="non-scaling-stroke"/>
@@ -151,7 +146,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   }
   for (const d of room.doors || []) {
     const op = drag && drag.id === d.id ? { ...d, off: drag.off } : d;
-    const W = WALLS[op.wall](room);
+    const W = wallOf(room, op.wall);
     const hingeL = op.hinge !== 'r';
     const ht = hingeL ? op.off : op.off + op.width, dir = hingeL ? 1 : -1;
     const arc = [P(W, ht, 0)];
@@ -188,11 +183,12 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const selItem = items.find((i) => i.id === selId);
   return html`<svg class="plan" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp} role="img" aria-label=${`План на ${room.name}`}>
-    <rect class="wall" x=${-T} y=${-T} width=${room.w + 2 * T} height=${room.d + 2 * T}/>
-    <rect class="floor" x="0" y="0" width=${room.w} height=${room.d}/>
-    ${fin.floor ? html`<defs>${finPattern('fin-' + room.id, fin.floor, colOf(fin.floor))}</defs><rect x="0" y="0" width=${room.w} height=${room.d} fill=${`url(#fin-${room.id})`} opacity="0.9"/>` : null}
-    ${fin.walls ? html`<rect class="wfin" x="3" y="3" width=${room.w - 6} height=${room.d - 6} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></rect>` : null}
-    <g opacity=${fin.floor ? 0.3 : 1}>${grid}</g>
+    <defs><clipPath id=${'clip-' + room.id}><polygon points=${poly}/></clipPath></defs>
+    <polygon class="wall" points=${poly} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
+    <polygon class="floor" points=${poly}/>
+    ${fin.floor ? html`<defs>${finPattern('fin-' + room.id, fin.floor, colOf(fin.floor))}</defs><polygon points=${poly} fill=${`url(#fin-${room.id})`} opacity="0.9"/>` : null}
+    <g opacity=${fin.floor ? 0.3 : 1} clip-path=${`url(#clip-${room.id})`}>${grid}</g>
+    ${fin.walls ? html`<polygon class="wfin" points=${poly} clip-path=${`url(#clip-${room.id})`} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></polygon>` : null}
     ${openings}
     ${furn}
     <g>

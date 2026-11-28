@@ -164,7 +164,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .grid1{stroke:var(--plan-grid);stroke-width:1}
 .plan .grid2{stroke:var(--plan-grid2);stroke-width:1}
 .plan .floor{fill:var(--plan-bg)}
-.plan .wall{fill:var(--wall)}
+.plan .wall{fill:var(--wall);stroke:var(--wall)}
 .plan .win{fill:var(--plan-bg);stroke:var(--wall);stroke-width:2}
 .plan .win-l{stroke:#7FA8C9;stroke-width:3}
 .plan .door-gap{fill:var(--plan-bg)}
@@ -278,9 +278,10 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .imp{display:grid;grid-template-columns:1fr 300px;gap:16px;min-height:0}
 .imp-c{position:relative;background:var(--sf2);border-radius:12px;overflow:hidden;min-height:320px;max-height:62vh;touch-action:none}
 .imp-c canvas,.imp-c svg{position:absolute;left:0;top:0}
-.imp-c svg rect.room{fill:rgba(44,106,77,.18);stroke:var(--ac);stroke-width:2;cursor:pointer}
-.imp-c svg rect.room.on{fill:rgba(44,106,77,.35);stroke-width:3}
-.imp-c svg rect.room.off{fill:rgba(120,120,120,.08);stroke:var(--mu);stroke-dasharray:5 4}
+.imp-c svg .room{fill:rgba(44,106,77,.18);stroke:var(--ac);stroke-width:2;cursor:pointer}
+.imp-c svg .room.on{fill:rgba(44,106,77,.35);stroke-width:3}
+.imp-c svg .room.off{fill:rgba(120,120,120,.08);stroke:var(--mu);stroke-dasharray:5 4}
+.imp-c svg .room.mrg{fill:rgba(201,161,91,.45);stroke:#C9A15B;stroke-width:3}
 .imp-c svg line.cal{stroke:var(--bad);stroke-width:3}
 .imp-c svg circle.cal{fill:var(--bad)}
 .imp-list{display:grid;gap:8px;align-content:start;overflow:auto;max-height:62vh}
@@ -366,11 +367,11 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan.ov .ovfloor{fill:var(--plan-bg);transition:fill .15s}
 .plan.ov .ovroom:hover .ovfloor{fill:var(--ac-bg)}
 .plan.ov .ovroom.cur .ovfloor{fill:var(--ac-bg)}
-.plan.ov .ovroom.cur .wall{fill:var(--ac)}
+.plan.ov .ovroom.cur .wall{fill:var(--ac);stroke:var(--ac)}
 .plan.ov .ovroom.drag{opacity:.85;cursor:grabbing}
 .plan.ov .ovfur{fill:var(--mu);fill-opacity:.18;stroke:var(--mu);stroke-opacity:.45;stroke-width:1;vector-effect:non-scaling-stroke}
 .plan.ov .ovdoor{fill:var(--plan-bg)}
 .plan.ov .ovwin{fill:var(--plan-bg)}
 .plan.ov .ovname{font-weight:700;fill:var(--fg);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px;stroke-linejoin:round}
 .plan.ov .ovsz{fill:var(--mu);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px}
-.plan .wfin{fill:none;stroke-width:6;vector-effect:non-scaling-stroke;stroke-opacity:.9}
+.plan .wfin{fill:none;stroke-width:10;vector-effect:non-scaling-stroke;stroke-opacity:.9}

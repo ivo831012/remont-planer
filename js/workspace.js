@@ -1,7 +1,7 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
 import * as B from './backend.js';
-import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
+import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
 import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js';
 import { Plan2D } from './plan2d.js';
 import { ImportModal } from './importplan.js';
@@ -129,7 +129,15 @@ export function Workspace({ pid, user }) {
   const moveRooms = (all) => mut((d) => { d.rooms.forEach((r) => { const p = all[r.id]; if (p) { r.planX = p.x; r.planY = p.y; } }); });
   const openRoom = (id) => { setRoomId(id); setSelId(null); setMode('2d'); };
   const addRoomsFromImport = (list) => {
-    const made = list.map((x) => ({ ...newRoom(x.name, x.w, x.d), planX: x.planX, planY: x.planY }));
+    const made = list.map((x) => {
+      const r = { ...newRoom(x.name, x.w, x.d), planX: x.planX, planY: x.planY };
+      if (x.poly && x.poly.length >= 3) { // нестандартна форма: вратата на най-дългата стена, прозорецът на следващата
+        r.poly = x.poly; const L = longestWalls(r);
+        r.doors[0].wall = L[0].key; r.doors[0].off = Math.max(0, Math.round(L[0].len - 110));
+        r.windows[0].wall = (L[1] || L[0]).key; r.windows[0].off = Math.max(0, Math.round(((L[1] || L[0]).len - 140) / 2)); r.windows[0].width = Math.min(140, Math.round((L[1] || L[0]).len - 20));
+      }
+      return r;
+    });
     mut((d) => { const empty = d.rooms.length === 1 && !d.items.some((i) => i.roomId === d.rooms[0].id); if (empty) d.rooms = []; d.rooms.push(...made); });
     setRoomId(made[0].id); setSelId(null); setMode('all'); setModal(null); toast(`Добавих ${made.length} стаи. Провери вратите и прозорците във всяка.`, 4500);
   };

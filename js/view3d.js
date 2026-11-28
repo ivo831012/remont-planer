@@ -1,7 +1,7 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted } from './model.js';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf } from './model.js';
 import { buildModel, guessKind, imageColor } from './models3d.js';
 
 export function mount3D(el, doc, room) {
@@ -29,10 +29,12 @@ export function mount3D(el, doc, room) {
     const fin = roomFinishes(doc, room);
     // под: цвят и шарка от материала (ламинат, плочки...), иначе неутрален
     const floorMat = new THREE.MeshStandardMaterial({ color: dark ? 0x3a3128 : 0xd8c3a5, roughness: 0.8 });
-    const paintFloor = (c) => { const t = finTex(fin.floor, c); if (t) { t.repeat.set(W / t.userData.p[0], D / t.userData.p[1]); floorMat.map = t; floorMat.color.set(0xffffff); } else floorMat.color.set(c); floorMat.needsUpdate = true; };
+    const paintFloor = (c) => { const t = finTex(fin.floor, c); if (t) { t.repeat.set(1 / t.userData.p[0], 1 / t.userData.p[1]); floorMat.map = t; floorMat.color.set(0xffffff); } else floorMat.color.set(c); floorMat.needsUpdate = true; };
     if (fin.floor) paintFloor(fin.floor.color);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMat);
-    floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, 0, D / 2); floor.receiveShadow = true; group.add(floor);
+    // подът по формата на стаята (и Г-образна, и с коси стени); UV в см
+    const shape = new THREE.Shape(roomPoly(room).map(([x, y]) => new THREE.Vector2(x, -y)));
+    const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), floorMat);
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; group.add(floor);
     const wallMats = [];
     const wallBase = fin.walls ? fin.walls.color : (dark ? 0x5b635d : 0xf4f2ee);
     const wallMatFor = (w, hh, c = wallBase) => {
@@ -41,30 +43,29 @@ export function mount3D(el, doc, room) {
       if (t) t.repeat.set(w / t.userData.p[0], hh / t.userData.p[1]);
       m.userData.dims = [w, hh]; wallMats.push(m); return m;
     };
-    const wallMat = null;
     const glass = new THREE.MeshStandardMaterial({ color: 0x9cc3df, transparent: true, opacity: 0.35 });
-    // стени: всяка разделена на сегменти около отворите
-    const walls = { n: { len: W, at: (t, h0, h1, w) => [t + w / 2, h0 + (h1 - h0) / 2, -T / 2], rot: 0 },
-      s: { len: W, at: (t, h0, h1, w) => [t + w / 2, h0 + (h1 - h0) / 2, D + T / 2], rot: 0 },
-      w: { len: D, at: (t, h0, h1, w) => [-T / 2, h0 + (h1 - h0) / 2, t + w / 2], rot: Math.PI / 2 },
-      e: { len: D, at: (t, h0, h1, w) => [W + T / 2, h0 + (h1 - h0) / 2, t + w / 2], rot: Math.PI / 2 } };
-    const box = (key, t, w, h0, h1, mat) => {
-      if (w <= 0.5 || h1 - h0 <= 0.5) return;
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h1 - h0, T), mat || wallMatFor(w, h1 - h0));
-      const p = walls[key].at(t, h0, h1, w); m.position.set(...p); m.rotation.y = walls[key].rot; m.castShadow = true; m.receiveShadow = true; m.userData.wall = key; group.add(m);
+    // стени: всяка разделена на сегменти около отворите; в изпъкналите ъгли се удължават с дебелината
+    const box = (wl, t, w, h0, h1, mat, depth = T) => {
+      if (w <= 0.5 || h1 - h0 <= 0.5) return null;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h1 - h0, depth), mat || wallMatFor(w, h1 - h0));
+      const c = t + w / 2;
+      m.position.set(wl.o[0] + wl.a[0] * c - wl.n[0] * T / 2, h0 + (h1 - h0) / 2, wl.o[1] + wl.a[1] * c - wl.n[1] * T / 2);
+      m.rotation.y = -Math.atan2(wl.a[1], wl.a[0]); m.castShadow = true; m.receiveShadow = true;
+      m.userData.wall = wl.key; m.userData.wo = wl.o; m.userData.wn = wl.n; group.add(m); return m;
     };
-    for (const key of ['n', 's', 'w', 'e']) {
-      const ops = [...(room.doors || []).filter((d) => d.wall === key).map((d) => ({ ...d, lo: 0, hi: 205 })),
-        ...(room.windows || []).filter((d) => d.wall === key).map((d) => ({ ...d, lo: 90, hi: 230, glass: true }))].sort((a, b) => a.off - b.off);
-      let t = 0;
+    for (const wl of roomWalls(room)) {
+      const mine = (d) => wallOf(room, d.wall).key === wl.key;
+      const ops = [...(room.doors || []).filter(mine).map((d) => ({ ...d, lo: 0, hi: 205 })),
+        ...(room.windows || []).filter(mine).map((d) => ({ ...d, lo: 90, hi: 230, glass: true }))].sort((a, b) => a.off - b.off);
+      let t = -(wl.ext[0] ? T : 0);
       for (const o of ops) {
-        box(key, t, o.off - t, 0, H, wallMat);
-        box(key, o.off, o.width, 0, o.lo, wallMat);
-        box(key, o.off, o.width, o.hi, H, wallMat);
-        if (o.glass) { const g = new THREE.Mesh(new THREE.BoxGeometry(o.width, o.hi - o.lo, 2), glass); g.position.set(...walls[key].at(o.off, o.lo, o.hi, o.width)); g.rotation.y = walls[key].rot; g.userData.wall = key; group.add(g); }
+        box(wl, t, o.off - t, 0, H);
+        box(wl, o.off, o.width, 0, o.lo);
+        box(wl, o.off, o.width, o.hi, H);
+        if (o.glass) box(wl, o.off, o.width, o.lo, o.hi, glass, 2);
         t = Math.max(t, o.off + o.width);
       }
-      box(key, t, walls[key].len - t, 0, H, wallMat);
+      box(wl, t, wl.len + (wl.ext[1] ? T : 0) - t, 0, H);
     }
     const placed = doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work');
     const rectOf = (o) => { const ff = footprint(o); return { x: Number(o.x) || 0, y: Number(o.y) || 0, w: ff.w, d: ff.d }; };
@@ -105,8 +106,8 @@ export function mount3D(el, doc, room) {
   const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
   // стените между камерата и стаята се скриват, за да се вижда вътре
-  const cut = () => { const c = camera.position; for (const o of group.children) { const k = o.userData.wall; if (!k) continue;
-    o.visible = !((k === 'n' && c.z < 0) || (k === 's' && c.z > dims.D) || (k === 'w' && c.x < 0) || (k === 'e' && c.x > dims.W)); } };
+  const cut = () => { const c = camera.position; for (const o of group.children) { const wo = o.userData.wo; if (!wo) continue;
+    const n = o.userData.wn; o.visible = (c.x - wo[0]) * n[0] + (c.z - wo[1]) * n[1] > -8; } };
   let raf; const loop = () => { controls.update(); cut(); renderer.render(scene, camera); raf = requestAnimationFrame(loop); }; loop();
   return {
     update: (doc, room, newRoom) => { if (newRoom) build.done = false; build(doc, room); },
