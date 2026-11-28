@@ -1,9 +1,9 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282022';
-import { layoutRooms } from './overview.js?v=2611282022';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282022';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282026';
+import { layoutRooms } from './overview.js?v=2611282026';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282026';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
@@ -106,6 +106,16 @@ export function mount3D(el, doc, room) {
         t = Math.max(t, o.off + o.width);
       }
       box(wl, t, wl.len + (wl.ext[1] ? T : 0) - t, 0, H);
+      // крилото на вратата, леко отворено, за да се вижда накъде се отваря (при разходка: почти докрай)
+      for (const d of (room.doors || []).filter((x) => mine(x) && !x.open)) {
+        const hl = d.hinge !== 'r', dir = hl ? 1 : -1, sg = d.out ? -1 : 1, th = (walk ? 80 : 32) * Math.PI / 180;
+        const ht = hl ? d.off : d.off + d.width, hs = d.out ? -T : 0;
+        const hx = wl.o[0] + wl.a[0] * ht + wl.n[0] * hs, hy = wl.o[1] + wl.a[1] * ht + wl.n[1] * hs;
+        const v = [Math.cos(th) * dir * wl.a[0] + Math.sin(th) * sg * wl.n[0], Math.cos(th) * dir * wl.a[1] + Math.sin(th) * sg * wl.n[1]];
+        const L = d.width - 3, leaf = new THREE.Mesh(new THREE.BoxGeometry(L, 202, 4), new THREE.MeshStandardMaterial({ color: 0xc9b79c, roughness: 0.6 }));
+        leaf.position.set(hx + v[0] * (L / 2 + 1.5), 101, hy + v[1] * (L / 2 + 1.5)); leaf.rotation.y = -Math.atan2(v[1], v[0]); leaf.castShadow = true;
+        group.add(leaf);
+      }
     }
     // скосената част на тавана и покривните прозорци в нея
     if (room.slope) {

@@ -1,9 +1,9 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun } from './model.js?v=2611282022';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex } from './shapeedit.js?v=2611282022';
-import { imageColor } from './imgcolor.js?v=2611282022';
-import { I, NumIn } from './ui.js?v=2611282022';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun } from './model.js?v=2611282026';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex } from './shapeedit.js?v=2611282026';
+import { imageColor } from './imgcolor.js?v=2611282026';
+import { I, NumIn } from './ui.js?v=2611282026';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -168,9 +168,10 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     const W = wallOf(room, op.wall);
     const hingeL = op.hinge !== 'r';
     const ht = hingeL ? op.off : op.off + op.width, dir = hingeL ? 1 : -1;
-    const arc = [P(W, ht, 0)];
-    for (let k = 0; k <= 12; k++) { const th = (k / 12) * Math.PI / 2; arc.push(P(W, ht + dir * op.width * Math.cos(th), op.width * Math.sin(th))); }
-    const leaf = P(W, ht, op.width), hp = P(W, ht, 0);
+    const s0 = op.out ? -T : 0, sg = op.out ? -1 : 1; // навън: дъгата е от другата страна на стената
+    const arc = [P(W, ht, s0)];
+    for (let k = 0; k <= 12; k++) { const th = (k / 12) * Math.PI / 2; arc.push(P(W, ht + dir * op.width * Math.cos(th), s0 + sg * op.width * Math.sin(th))); }
+    const leaf = P(W, ht, s0 + sg * op.width), hp = P(W, ht, s0);
     openings.push(html`<g class=${'opening' + (selId === 'o:' + d.id ? ' sel' : '')} onPointerDown=${(e) => onDownOpening(e, 'doors', d)}>
       <polygon class="door-gap" points=${rectPoly(W, op.off, op.off + op.width, -T - 0.5, 0.5)}/>
       ${op.open ? html`<line class="pass-l" x1=${P(W, op.off, -T)[0]} y1=${P(W, op.off, -T)[1]} x2=${P(W, op.off, 0)[0]} y2=${P(W, op.off, 0)[1]} vector-effect="non-scaling-stroke"/><line class="pass-l" x1=${P(W, op.off + op.width, -T)[0]} y1=${P(W, op.off + op.width, -T)[1]} x2=${P(W, op.off + op.width, 0)[0]} y2=${P(W, op.off + op.width, 0)[1]} vector-effect="non-scaling-stroke"/>`

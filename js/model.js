@@ -291,7 +291,7 @@ export function computeAll(doc) {
         if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
       }
       for (const dr of r.doors || []) {
-        if (dr.open || guessKind(placed[a], eff(placed[a]).name) === 'ac') continue;
+        if (dr.open || dr.out || guessKind(placed[a], eff(placed[a]).name) === 'ac') continue; // навън: крилото не влиза в стаята
         if (rectsOverlap(A, doorRect(r, dr), 2)) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
       }
     }

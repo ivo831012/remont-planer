@@ -1,13 +1,13 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282022';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282022';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282022';
-import { parseDims, parsePrice } from './model.js?v=2611282022';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282022';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282022';
-import { roleName } from './app.js?v=2611282022';
-import { ShopSearch } from './shopsearch.js?v=2611282022';
+import * as B from './backend.js?v=2611282026';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282026';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282026';
+import { parseDims, parsePrice } from './model.js?v=2611282026';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282026';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282026';
+import { roleName } from './app.js?v=2611282026';
+import { ShopSearch } from './shopsearch.js?v=2611282026';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -281,6 +281,7 @@ function OpeningDetails({ room, selId, mut, canEdit, select }) {
     ${kind === 'doors' ? html`<label class="fld"><span>Вид</span><div class="chips"><button class=${'chip' + (!op.open ? ' on' : '')} disabled=${dis} onClick=${() => P({ open: false })}>Врата с крило</button><button class=${'chip' + (op.open ? ' on' : '')} disabled=${dis} onClick=${() => P({ open: true, h: op.h || 210 })}>Проход без врата</button></div></label>` : null}
     ${kind === 'doors' && op.open ? html`<label class="fld"><span>Височина на прохода</span><${NumIn} value=${op.h || 210} disabled=${dis} min=${150} suf="см" onChange=${(v) => P({ h: v })}/></label>` : null}
     ${kind === 'doors' && !op.open ? html`<label class="fld"><span>Панти</span><div class="chips"><button class=${'chip' + (op.hinge !== 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'l' })}>отляво</button><button class=${'chip' + (op.hinge === 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'r' })}>отдясно</button></div></label>` : null}
+    ${kind === 'doors' && !op.open ? html`<label class="fld"><span>Отваря се</span><div class="chips"><button class=${'chip' + (!op.out ? ' on' : '')} disabled=${dis} onClick=${() => P({ out: false })}>навътре към стаята</button><button class=${'chip' + (op.out ? ' on' : '')} disabled=${dis} onClick=${() => P({ out: true })}>навън</button></div></label>` : null}
     <div class="actions"><button class="btn sm" onClick=${() => select('room')}>${I.back()} Към стаята</button>
       ${canEdit ? html`<button class="btn sm danger" onClick=${() => { mut((d) => { const r = d.rooms.find((r) => r.id === room.id); r[kind] = r[kind].filter((o) => o.id !== id); }); select('room'); }}>${I.trash()} Махни</button>` : null}</div>`;
 }

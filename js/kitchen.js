@@ -1,7 +1,7 @@
 // Кухня наведнъж: долен и горен ред шкафове по стените (права, Г, П, с остров), плот и уреди.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn, toast } from './ui.js?v=2611282022';
-import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611282022';
+import { Modal, NumIn, toast } from './ui.js?v=2611282026';
+import { roomWalls, wallName, wallOf, doorRect, uid } from './model.js?v=2611282026';
 
 const LAYOUTS = [['line', 'Права'], ['L', 'Г-образна'], ['U', 'П-образна'], ['island', 'Права с остров']];
 const APPS = [
@@ -43,7 +43,7 @@ export function buildKitchen(room, o) {
     else fridgeAt = { W: M, end: 1 };
   }
   // шкафовете не трябва да пречат на вратите: скъсявам реда от страната на вратата
-  const blocked = (W, a, b) => (room.doors || []).some((dr) => { const R = onWall(W, a, b, 0, D), F = { x: R.x, y: R.y, w: R.rot % 180 ? R.d : R.w, d: R.rot % 180 ? R.w : R.d }, X = dr.open ? (() => { const w = wallOf(room, dr.wall); return onWall(w, dr.off, dr.off + dr.width, 0, 40); })() : doorRect(room, dr), Xw = X.rot != null && X.rot % 180 ? X.d : X.w, Xd = X.rot != null && X.rot % 180 ? X.w : X.d;
+  const blocked = (W, a, b) => (room.doors || []).some((dr) => { const R = onWall(W, a, b, 0, D), F = { x: R.x, y: R.y, w: R.rot % 180 ? R.d : R.w, d: R.rot % 180 ? R.w : R.d }, X = dr.open || dr.out ? (() => { const w = wallOf(room, dr.wall); return onWall(w, dr.off, dr.off + dr.width, 0, 40); })() : doorRect(room, dr), Xw = X.rot != null && X.rot % 180 ? X.d : X.w, Xd = X.rot != null && X.rot % 180 ? X.w : X.d;
     return F.x < X.x + Xw - 2 && X.x < F.x + F.w - 2 && F.y < X.y + Xd - 2 && X.y < F.y + F.d - 2; });
   const fit = (W, a, b) => {
     if (!blocked(W, a, b)) return [a, b];
