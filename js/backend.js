@@ -154,3 +154,20 @@ export async function fetchProduct(url) {
   if (data && data.error) throw new Error(data.error);
   return data; // { name, price, currency, image, store }
 }
+
+// ---------- Разчитане на схема с AI ----------
+export async function analyzePlan(canvas) {
+  if (!cloud) throw new Error('AI разчитането работи след свързване на облака.');
+  const k = Math.min(1, 1568 / Math.max(canvas.width, canvas.height));
+  const c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  const image = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  const { data, error } = await sb.functions.invoke('analyze-plan', { body: { image, media_type: 'image/jpeg' } });
+  if (error) {
+    const st = error.context && error.context.status;
+    if (st === 404) throw new Error('AI разчитането още не е включено (функцията analyze-plan в Supabase).');
+    throw new Error('AI разчитането не успя. Опитай пак или очертай стаите ръчно.');
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}

@@ -20,3 +20,9 @@
 
 Връзката с базата е в `js/config.js`. Без нея приложението работи само в браузъра.
 Няма build стъпка: библиотеките са във `vendor/`.
+
+## AI разчитане на схеми (по желание)
+За точни имена и размери от архитектурен план:
+1. console.anthropic.com → API Keys → създай ключ (и зареди малко кредит; един план струва няколко цента).
+2. Supabase → Edge Functions → Secrets → добави `ANTHROPIC_API_KEY`.
+3. Supabase → Edge Functions → Deploy a new function → Via Editor → име `analyze-plan` → постави `supabase/functions/analyze-plan/index.ts`.
