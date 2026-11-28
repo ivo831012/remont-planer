@@ -1,0 +1,283 @@
+// Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
+import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
+import * as B from './backend.js';
+import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js';
+import { Plan2D } from './plan2d.js';
+import { ImportModal } from './importplan.js';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js';
+import { go, toggleTheme, roleName } from './app.js';
+
+export function Workspace({ pid, user }) {
+  const [doc, setDoc] = useState(null);
+  const [meta, setMeta] = useState({ role: 'owner', hide: false });
+  const [err, setErr] = useState('');
+  const [roomId, setRoomId] = useState(null);
+  const [selId, setSelId] = useState(null);
+  const [view, setView] = useState('plan'); // за телефон
+  const [sheet, setSheet] = useState(false);
+  const [tab, setTab] = useState('details');
+  const [mode, setMode] = useState('2d');
+  const [scope, setScope] = useState('room');
+  const [modal, setModal] = useState(null);
+  const [sync, setSync] = useState('ok');
+  const [comments, setComments] = useState([]);
+  const [menu, setMenu] = useState(false);
+  const saveT = useRef(null), pending = useRef(null), hist = useRef([]), future = useRef([]);
+  const narrow = useNarrow();
+
+  // ---- Зареждане ----
+  useEffect(() => {
+    let off = () => {};
+    (async () => {
+      try {
+        let role = 'owner', hide = false;
+        if (B.cloud) {
+          const list = await B.listProjects(); const m = list.find((p) => p.id === pid);
+          if (!m) throw new Error('Нямаш достъп до този проект или той е изтрит.');
+          role = m.role; hide = m.hide_prices;
+        }
+        const { doc } = await B.loadProject(pid, hide);
+        setMeta({ role, hide }); setDoc(doc); setRoomId(doc.rooms[0] && doc.rooms[0].id);
+        B.listComments(pid).then(setComments).catch(() => {});
+        off = B.subscribeProject(pid, async (row, what) => {
+          if (what === 'comments') { B.listComments(pid).then(setComments).catch(() => {}); return; }
+          if (row && row.data && !pending.current && row.updated_by !== (user && user.id)) { setDoc(row.data); toast('Някой друг току-що промени проекта.'); }
+        });
+      } catch (e) { setErr(e.message); }
+    })();
+    return () => { off(); flush(); };
+  }, [pid]);
+
+  const canEdit = meta.role === 'owner' || meta.role === 'editor';
+  const canComment = canEdit || meta.role === 'commenter';
+  const hp = !!(doc && doc.pricesHidden);
+
+  // ---- Запис ----
+  const flush = () => {
+    if (!pending.current) return;
+    const d = pending.current; pending.current = null; clearTimeout(saveT.current);
+    setSync('saving');
+    B.saveProject(pid, d).then(() => setSync(pending.current ? 'saving' : 'ok')).catch((e) => { setSync('err'); toast('Не се записа: ' + e.message, 5000); pending.current = pending.current || d; });
+  };
+  useEffect(() => { const f = () => flush(); addEventListener('beforeunload', f); addEventListener('pagehide', f); return () => { removeEventListener('beforeunload', f); removeEventListener('pagehide', f); }; }, []);
+
+  const commit = (next, skipHist) => {
+    if (!skipHist) { hist.current.push(doc); if (hist.current.length > 60) hist.current.shift(); future.current = []; }
+    setDoc(next);
+    if (!canEdit) return;
+    pending.current = next; setSync('saving');
+    clearTimeout(saveT.current); saveT.current = setTimeout(flush, 700);
+  };
+  const mut = (fn) => { const d = structuredClone(doc); fn(d); commit(d); };
+  const undo = () => { if (!hist.current.length) return; future.current.push(doc); commit(hist.current.pop(), true); };
+  const redo = () => { if (!future.current.length) return; hist.current.push(doc); commit(future.current.pop(), true); };
+  useEffect(() => {
+    const k = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement && document.activeElement.tagName)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selId && !selId.startsWith('o:') && selId !== 'room' && canEdit) { removeItem(selId); }
+      if (e.key.toLowerCase() === 'r' && selId && canEdit && doc.items.some((i) => i.id === selId)) rotate(selId);
+    };
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k);
+  });
+
+  if (err) return html`<div class="auth-form" style="min-height:100vh"><div style="display:grid;gap:12px;max-width:380px"><div class="err">${err}</div><button class="btn" onClick=${() => go('#/')}>Към моите проекти</button></div></div>`;
+  if (!doc) return html`<div class="boot">Зареждане на проекта…</div>`;
+
+  const room = doc.rooms.find((r) => r.id === roomId) || doc.rooms[0];
+  const calc = computeAll(doc);
+  const rs = room ? roomStats(doc, room) : null;
+  const flagged = {};
+  for (const s of calc.signals) if (s.item && (!flagged[s.item] || s.kind === 'bad')) flagged[s.item] = s.kind;
+  const roomSignals = calc.signals.filter((s) => room && s.room === room.id);
+  const m = (v) => (hp ? '—' : money(v, doc));
+
+  // ---- Действия ----
+  const patchItem = (id, p) => mut((d) => {
+    const it = d.items.find((i) => i.id === id); if (!it) return;
+    for (const [k, v] of Object.entries(p)) {
+      if (it.variants && it.variants.length && VFIELDS.includes(k)) it.variants[Math.min(it.vi || 0, it.variants.length - 1)][k] = v;
+      else it[k] = v;
+    }
+  });
+  const rotate = (id) => mut((d) => {
+    const it = d.items.find((i) => i.id === id); const e = eff(it);
+    const fw = it.rot % 180 ? e.d : e.w, fd = it.rot % 180 ? e.w : e.d;
+    it.x = Math.round((Number(it.x) || 0) + fw / 2 - fd / 2); it.y = Math.round((Number(it.y) || 0) + fd / 2 - fw / 2);
+    it.rot = ((it.rot || 0) + 90) % 360;
+  });
+  const removeItem = (id) => { const it = doc.items.find((i) => i.id === id); mut((d) => { d.items = d.items.filter((i) => i.id !== id); }); setSelId(null); setSheet(false); toast(`„${eff(it).name}“ е изтрит. Ctrl+Z връща.`); };
+  const addItems = (arr) => { const ids = arr.map(() => uid()); mut((d) => { arr.forEach((p, i) => d.items.push(newItem({ ...p, id: ids[i], roomId: p.roomId || room.id }))); }); setSelId(ids[0]); setTab('details'); if (narrow) setSheet(true); };
+  const patchRoom = (p) => mut((d) => { Object.assign(d.rooms.find((r) => r.id === room.id), p); });
+  const patchOpening = (kind, id, p) => mut((d) => { const r = d.rooms.find((r) => r.id === room.id); Object.assign(r[kind].find((o) => o.id === id), p); });
+  const addRoom = () => { const r = newRoom(`Стая ${doc.rooms.length + 1}`); mut((d) => d.rooms.push(r)); setRoomId(r.id); setSelId('room'); setTab('details'); if (narrow) setSheet(true); };
+  const addRoomsFromImport = (list) => {
+    const made = list.map((x) => ({ ...newRoom(x.name, x.w, x.d), planX: x.planX, planY: x.planY }));
+    mut((d) => { const empty = d.rooms.length === 1 && !d.items.some((i) => i.roomId === d.rooms[0].id); if (empty) d.rooms = []; d.rooms.push(...made); });
+    setRoomId(made[0].id); setSelId('room'); setModal(null); toast(`Добавих ${made.length} стаи. Провери вратите и прозорците във всяка.`, 4500);
+  };
+  const select = (id) => { setSelId(id); setTab('details'); if (narrow && id) setSheet(true); };
+
+  const refreshPrices = async () => {
+    if (!B.cloud) { toast('Обновяването на цените работи след свързване на облака.'); return; }
+    const targets = doc.items.filter((i) => eff(i).url && i.watch !== false);
+    if (!targets.length) { toast('Няма позиции с линк към магазин.'); return; }
+    toast(`Проверявам ${targets.length} цени…`, 10000);
+    const results = {};
+    let ok = 0, cheaper = 0;
+    for (const it of targets) {
+      try { const r = await B.fetchProduct(eff(it).url); if (r && r.price) { results[it.id] = r; ok++; } } catch {}
+    }
+    mut((d) => {
+      for (const it of d.items) {
+        const r = results[it.id]; if (!r) continue;
+        const old = Number(eff(it).price) || 0;
+        const tgt = it.variants && it.variants.length ? it.variants[Math.min(it.vi || 0, it.variants.length - 1)] : it;
+        tgt.price = r.price;
+        it.priceHistory = [...(it.priceHistory || []), { t: todayStr(), p: r.price }].slice(-30);
+        if (r.price < old) cheaper++;
+      }
+    });
+    toast(`Обнових ${ok} от ${targets.length} цени.${cheaper ? ` ${cheaper} са поевтинели.` : ''}`, 5000);
+  };
+
+  // ---- Изглед ----
+  const groups = CATS.map((c) => ({ ...c, items: doc.items.filter((i) => i.cat === c.id && (scope === 'all' || i.roomId === room?.id)) })).filter((g) => g.items.length);
+  const listTotal = groups.reduce((s, g) => s + g.items.reduce((a, i) => a + itemTotal(i, doc), 0), 0);
+  const over = doc.budget && calc.total > doc.budget;
+  const firstSignal = roomSignals.find((s) => s.kind === 'bad') || roomSignals[0];
+  const anyBad = calc.signals[0];
+
+  const List = html`<aside class="list">
+    <div class="list-h">
+      <div class="seg"><button class=${scope === 'room' ? 'on' : ''} onClick=${() => setScope('room')}>${room ? room.name : 'Стая'}</button><button class=${scope === 'all' ? 'on' : ''} onClick=${() => setScope('all')}>Всички</button></div>
+      <span class="grow"></span>
+      ${canEdit ? html`<button class="btn pri sm" onClick=${() => setModal('add')}>${I.plus()} Добави</button>` : null}
+    </div>
+    <div class="list-body">
+      ${groups.length === 0 ? html`<div class="empty">${I.sofa()}<span>Още няма позиции${scope === 'room' ? ' в тази стая' : ''}.</span>${canEdit ? html`<button class="btn sm" onClick=${() => setModal('add')}>${I.plus()} Добави мебел, уред или материал</button>` : null}</div>` : null}
+      ${groups.map((g) => html`<div class="grp-h"><span>${g.name}</span><span class="num">${m(g.items.reduce((a, i) => a + itemTotal(i, doc), 0))}</span></div>
+        ${g.items.map((it) => { const e = eff(it), st = statusOf(it.status), eta = itemEta(it);
+          return html`<button class=${'it' + (selId === it.id ? ' on' : '')} onClick=${() => { if (it.roomId !== room?.id) setRoomId(it.roomId); select(it.id); }}>
+            <span class="it-n">${e.name}${it.variants?.length > 1 ? html` <small class="mu">(${it.variants.length} вар.)</small>` : null}</span>
+            <span class="it-p num">${m(itemTotal(it, doc))}</span>
+            <span class="it-m">${flagged[it.id] === 'bad' ? html`<i class="dot"></i>` : null}${[e.store, scope === 'all' ? doc.rooms.find((r) => r.id === it.roomId)?.name : '', it.status === 'delivered' ? 'доставено' : eta ? fDate(eta) : ''].filter(Boolean).join(' · ')}</span>
+            <span class="it-r"><span class=${'tag ' + st.cls}>${st.name}</span></span>
+          </button>`; })}`)}
+    </div>
+    <div class="list-f"><span>Общо</span><span class="num">${m(listTotal)}</span></div>
+  </aside>`;
+
+  const Stage = html`<section class="stage">
+    <div class="stage-h">
+      <div class="seg"><button class=${mode === '2d' ? 'on' : ''} onClick=${() => setMode('2d')}>2D план</button><button class=${mode === '3d' ? 'on' : ''} onClick=${() => setMode('3d')}>${I.cube()} 3D</button></div>
+      ${canEdit && mode === '2d' ? html`<button class="btn sm ghost" onClick=${undo} disabled=${!hist.current.length} title="Назад (Ctrl+Z)">↶</button><button class="btn sm ghost" onClick=${redo} disabled=${!future.current.length} title="Напред">↷</button>` : null}
+      <span class="grow"></span>
+      ${room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м² · мрежа 10 см</span>` : null}
+    </div>
+    <div class="stage-c">
+      ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
+        : mode === '2d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${select} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged}/>`
+        : html`<${View3D} doc=${doc} room=${room}/>`}
+      ${room && mode === '2d' && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
+      ${mode === '3d' ? html`<div class="hint">Върти с мишка или пръст. Колелцето или два пръста приближават.</div>` : null}
+    </div>
+    ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => firstSignal.item && select(firstSignal.item)}>${I.info()} ${firstSignal.text}${roomSignals.length > 1 ? ` (и още ${roomSignals.length - 1})` : ''}</div>` : null}
+  </section>`;
+
+  const Side = html`<${SidePanel} ...${{ doc, room, selId, tab, setTab, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, onClose: () => setSheet(false), addRoom, setModal }}/>`;
+
+  const parts = CATS.map((c) => ({ v: calc.byCat[c.id] || 0, c: c.color }));
+  const readyIn = calc.ready ? daysFromNow(calc.ready) : 0;
+
+  return html`<div class="ws">
+    <header class="top">
+      <button class="btn icon ghost" onClick=${() => { flush(); go('#/'); }} aria-label="Към проектите"><span class="brand-mark" style="width:30px;height:30px">${I.logo()}</span></button>
+      <button class="top-title" onClick=${() => canEdit && setModal('settings')}>
+        <b>${doc.name}</b>
+        <span>${doc.rooms.length} ${doc.rooms.length === 1 ? 'стая' : 'стаи'} · ${num(calc.area, 1)} м²${meta.role !== 'owner' ? ' · ' + roleName(meta.role) : ''} ${canEdit ? html`<span class=${'sync ' + sync}><i></i>${sync === 'saving' ? 'записва…' : sync === 'err' ? 'не е записано' : B.cloud ? 'записано' : 'на устройството'}</span>` : null}</span>
+      </button>
+      <nav class="rooms" aria-label="Стаи">
+        ${doc.rooms.map((r) => html`<button class=${'rtab' + (r.id === room?.id ? ' on' : '')} onClick=${() => { setRoomId(r.id); setSelId(null); }}>${r.name}<small>${num(roomArea(r), 1)}</small></button>`)}
+        ${canEdit ? html`<button class="rtab" onClick=${addRoom} aria-label="Добави стая">+ Стая</button>` : null}
+      </nav>
+      <div class="top-actions">
+        ${canEdit ? html`<button class="btn" onClick=${() => setModal('import')} title="Качи схема">${I.upload()}<span class="lbl">Качи схема</span></button>` : null}
+        ${canEdit && !hp ? html`<button class="btn" onClick=${refreshPrices} title="Обнови цените">${I.refresh()}<span class="lbl">Обнови цените</span></button>` : null}
+        ${meta.role === 'owner' ? html`<button class="btn pri" onClick=${() => setModal('share')} title="Сподели">${I.share()}<span class="lbl">Сподели</span></button>` : null}
+        <div class="menu">
+          <button class="btn icon ghost" onClick=${() => setMenu(!menu)} aria-label="Още">${I.more()}</button>
+          ${menu ? html`<div class="menu-pop" onClick=${() => setMenu(false)}>
+            ${B.cloud ? html`<div class="mu">${user.email}</div>` : null}
+            ${canEdit ? html`<button onClick=${() => setModal('settings')}>${I.edit()} Име и бюджет</button>` : null}
+            <button onClick=${() => { setTab('more'); setView('more'); }}>${I.down()} Експорт в Excel или PDF</button>
+            <button onClick=${toggleTheme}>${I.moon()} Светла или тъмна тема</button>
+            <button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>
+            ${meta.role !== 'owner' && B.cloud ? html`<button onClick=${async () => { if (confirm('Да напусна ли този проект? Ще трябва нов линк, за да го видиш пак.')) { await B.leaveProject(pid); go('#/'); } }}>${I.out()} Напусни проекта</button>` : null}
+            ${B.cloud ? html`<button onClick=${() => { flush(); B.signOut(); go('#/'); }}>${I.out()} Изход</button>` : null}
+          </div>` : null}
+        </div>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <button class="kpi" onClick=${() => canEdit && setModal('settings')}>
+        <${Donut} parts=${parts}/>
+        <div class="kpi-b"><span class="kpi-l">Бюджет ${hp ? '' : doc.budget ? money(doc.budget, doc) : ''}</span>
+          <span class="kpi-v num">${m(calc.total)}</span>
+          <span class=${'kpi-s' + (over ? ' bad' : '')} style=${over ? 'color:var(--bad);font-weight:700' : ''}>${hp ? 'цените са скрити' : !doc.budget ? 'задай бюджет' : over ? `над бюджета с ${money(calc.total - doc.budget, doc)}` : `остават ${money(doc.budget - calc.total, doc)}`}</span></div>
+      </button>
+      <button class="kpi" onClick=${() => setSelId('room')}>
+        <div class="kpi-b"><span class="kpi-l">Свободно място${room ? ' · ' + room.name : ''}</span>
+          <span class="kpi-v num">${rs ? num(rs.free, 1) : '—'} м²</span>
+          <div class="bar"><i style=${`width:${rs ? Math.round(rs.freePct * 100) : 0}%`}></i></div>
+          <span class="kpi-s">${rs ? `${Math.round(rs.freePct * 100)}% от пода е свободен` : ''}</span></div>
+      </button>
+      <button class="kpi" onClick=${() => { setTab('timeline'); if (narrow) setView('more'); }}>
+        <div class="kpi-b"><span class="kpi-l">Готово до</span>
+          <span class="kpi-v">${calc.ready ? fDateLong(calc.ready) : 'всичко е тук'}</span>
+          <span class="kpi-s">${calc.readyItem ? `чака се ${eff(calc.readyItem).name} (${Math.max(0, readyIn)} дни)` : 'няма чакащи доставки'}</span></div>
+      </button>
+      <button class="kpi dark" onClick=${() => anyBad && anyBad.item && (() => { const it = doc.items.find((i) => i.id === anyBad.item); if (it) { setRoomId(it.roomId); select(it.id); } })()}>
+        <div class="kpi-b"><span class="kpi-l row" style="gap:5px"><span style="width:13px;height:13px;display:inline-flex">${I.bell()}</span> Сигнали</span>
+          <span class="kpi-v">${calc.signals.length || 'няма'}</span>
+          <span class="kpi-s">${anyBad ? anyBad.text : 'всичко изглежда наред'}</span></div>
+      </button>
+    </section>
+
+    <div class=${'main' + (sheet && narrow ? ' sheet' : '')} data-view=${view}>
+      ${List}${Stage}${Side}
+    </div>
+
+    <nav class="bnav">
+      <button class=${view === 'plan' ? 'on' : ''} onClick=${() => { setView('plan'); setSheet(false); }}>${I.plan()}План</button>
+      <button class=${view === 'list' ? 'on' : ''} onClick=${() => { setView('list'); setSheet(false); }}>${I.list()}Позиции</button>
+      <button class=${view === 'more' ? 'on' : ''} onClick=${() => { setView('more'); setSheet(false); if (tab === 'details') setTab('timeline'); }}>${I.more()}Още</button>
+    </nav>
+
+    ${modal === 'add' ? html`<${AddItemModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr) => { addItems(arr); setModal(null); }}/>` : null}
+    ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
+    ${modal === 'share' ? html`<${ShareModal} pid=${pid} doc=${doc} onClose=${() => setModal(null)}/>` : null}
+    ${modal === 'settings' ? html`<${SettingsModal} doc=${doc} mut=${mut} isOwner=${meta.role === 'owner'} onDelete=${async () => { await B.deleteProject(pid); pending.current = null; go('#/'); }} onClose=${() => setModal(null)}/>` : null}
+  </div>`;
+}
+
+function useNarrow() {
+  const q = '(max-width: 860px)';
+  const [n, setN] = useState(matchMedia(q).matches);
+  useEffect(() => { const mq = matchMedia(q); const f = () => setN(mq.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
+  return n;
+}
+
+function View3D({ doc, room }) {
+  const ref = useRef(null), inst = useRef(null), lastRoom = useRef(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    let dead = false;
+    import('./view3d.js').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { setErr('3D изгледът не се поддържа на това устройство.'); } });
+    return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
+  }, []);
+  useEffect(() => { if (inst.current) { inst.current.update(doc, room, lastRoom.current !== room.id); lastRoom.current = room.id; } }, [doc, room]);
+  return err ? html`<div class="empty">${err}</div>` : html`<div class="view3d" ref=${ref}></div>`;
+}

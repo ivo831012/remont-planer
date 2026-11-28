@@ -1,0 +1,457 @@
+// Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import * as B from './backend.js';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js';
+import { roleName } from './app.js';
+
+const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
+const WALLN = { n: 'горна', s: 'долна', w: 'лява', e: 'дясна' };
+
+export function SidePanel(P) {
+  const { tab, setTab, selId, doc, onClose } = P;
+  let body;
+  if (tab === 'details') {
+    const it = doc.items.find((i) => i.id === selId);
+    if (it) body = html`<${ItemDetails} key=${it.id} it=${it} ...${P}/>`;
+    else if (selId && selId.startsWith('o:')) body = html`<${OpeningDetails} ...${P}/>`;
+    else body = html`<${RoomDetails} ...${P}/>`;
+  } else if (tab === 'timeline') body = html`<${Timeline} ...${P}/>`;
+  else if (tab === 'shop') body = html`<${Shopping} ...${P}/>`;
+  else if (tab === 'crew') body = html`<${Crew} ...${P}/>`;
+  else body = html`<${More} ...${P}/>`;
+  return html`<aside class="side">
+    <div class="tabs">${TABS.filter(([k]) => !(P.hp && k === 'crew')).map(([k, n]) => html`<button class=${'tab' + (tab === k ? ' on' : '')} onClick=${() => setTab(k)}>${n}</button>`)}
+      <button class="btn ghost sm icon sheet-x" onClick=${onClose} aria-label="Затвори">${I.x()}</button></div>
+    <div class="side-b">${body}</div>
+  </aside>`;
+}
+
+// ---------------- Позиция ----------------
+function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, canComment, hp, m, comments, setComments, pid, user, select, setRoomId }) {
+  const e = eff(it), dis = !canEdit;
+  const P = (p) => patchItem(it.id, p);
+  const [fetching, setFetching] = useState(false);
+  const qty = effQty(it, doc);
+  const physical = it.cat === 'furniture' || it.cat === 'appliance' || it.cat === 'other';
+  const eta = itemEta(it);
+
+  const grab = async () => {
+    if (!e.url) { toast('Постави линк към продукта.'); return; }
+    setFetching(true);
+    try {
+      const r = await B.fetchProduct(e.url);
+      const p = {};
+      if (r.name) p.name = r.name.slice(0, 80);
+      if (r.price) p.price = r.price;
+      if (r.image) p.img = r.image;
+      if (r.store && !e.store) p.store = r.store;
+      P(p);
+      if (r.price) mut((d) => { const x = d.items.find((i) => i.id === it.id); x.priceHistory = [...(x.priceHistory || []), { t: todayStr(), p: r.price }].slice(-30); });
+      toast(r.price ? `Взех цена ${money(r.price, doc)}${r.currency && r.currency !== 'EUR' ? ' (' + r.currency + ')' : ''}.` : 'Взех името, но не и цената. Въведи я ръчно.');
+    } catch (x) { toast(x.message, 4500); }
+    setFetching(false);
+  };
+  const addVariant = () => mut((d) => {
+    const x = d.items.find((i) => i.id === it.id);
+    const cur = {}; VFIELDS.forEach((k) => { cur[k] = eff(x)[k]; });
+    if (!x.variants || !x.variants.length) { x.variants = [{ ...cur, label: 'Вариант 1' }]; }
+    x.variants.push({ ...cur, label: `Вариант ${x.variants.length + 1}`, url: '', img: '' });
+    x.vi = x.variants.length - 1;
+  });
+  const delVariant = (k) => mut((d) => {
+    const x = d.items.find((i) => i.id === it.id);
+    x.variants.splice(k, 1);
+    if (x.variants.length === 1) { Object.assign(x, x.variants[0]); delete x.label; x.variants = []; x.vi = 0; }
+    else x.vi = Math.min(x.vi, x.variants.length - 1);
+  });
+  const dup = () => { const id = uid(); mut((d) => { const x = structuredClone(d.items.find((i) => i.id === it.id)); x.id = id; x.x = (Number(x.x) || 0) + 20; x.y = (Number(x.y) || 0) + 20; x.priceHistory = []; d.items.push(x); }); select(id); };
+  const myComments = comments.filter((c) => c.item_id === it.id);
+  const h = it.priceHistory || [];
+  const hMax = Math.max(...h.map((x) => x.p), 1);
+
+  return html`
+    <div class="ins-h">
+      <div class="ins-img">${e.img ? html`<img src=${e.img} alt="" referrerpolicy="no-referrer" onError=${(ev) => { ev.target.style.display = 'none'; }}/>` : I.sofa()}</div>
+      <div style="min-width:0;flex:1"><div class="ins-cat">${catName(it.cat)}</div>
+        <input class="title" value=${e.name} disabled=${dis} onChange=${(ev) => P({ name: ev.target.value })} aria-label="Име"/></div>
+    </div>
+    ${!hp ? html`<div class="row" style="align-items:baseline;gap:10px"><span class="big-price num">${money(itemTotal(it, doc), doc)}</span>${qty !== 1 ? html`<span class="mu">${num(qty, 1)} ${it.unit} × ${money(Number(e.price) || 0, doc)}</span>` : null}</div>` : null}
+
+    ${it.variants && it.variants.length ? html`<div class="vars">
+      ${it.variants.map((v, k) => html`<button class=${'var' + (k === (it.vi || 0) ? ' on' : '')} onClick=${() => canEdit && mut((d) => { d.items.find((i) => i.id === it.id).vi = k; })}>
+        <b>${v.label || 'Вариант ' + (k + 1)}</b>${!hp ? html`<span>${money(Number(v.price) || 0, doc)}</span>` : null}<span>${v.w}×${v.d} см · ${v.days} дни</span>
+        ${canEdit ? html`<span class="x" role="button" aria-label="Махни варианта" onClick=${(ev) => { ev.stopPropagation(); delVariant(k); }}>×</span>` : null}</button>`)}
+      ${canEdit ? html`<button class="var add" onClick=${addVariant}>+ Вариант</button>` : null}
+    </div>
+    ${canEdit ? html`<label class="fld"><span>Име на варианта</span><${TextIn} value=${it.variants[it.vi || 0].label || ''} onChange=${(v) => mut((d) => { const x = d.items.find((i) => i.id === it.id); x.variants[x.vi || 0].label = v; })}/></label>` : null}`
+    : canEdit ? html`<button class="link" onClick=${addVariant}>${I.copy()} Сравни с друг вариант</button>` : null}
+
+    ${!hp ? html`<div class="box">
+      <label class="fld"><span>Линк към продукта</span><div class="copy"><${TextIn} value=${e.url} disabled=${dis} placeholder="https://…" onChange=${(v) => P({ url: v.trim() })}/>
+        ${canEdit ? html`<button class="btn" onClick=${grab} disabled=${fetching} title="Вземи име, цена и снимка">${fetching ? '…' : I.refresh()}</button>` : null}</div></label>
+      ${e.url ? html`<a class="link" href=${e.url} target="_blank" rel="noopener noreferrer">${I.ext()} Отвори в ${e.store || 'магазина'}</a>` : null}
+      <div class="grid2">
+        <label class="fld"><span>Цена за ${it.unit}</span><${NumIn} value=${e.price} disabled=${dis} min=${0} suf=${doc.currency} onChange=${(v) => P({ price: v })}/></label>
+        <label class="fld"><span>Магазин</span><${TextIn} value=${e.store} disabled=${dis} onChange=${(v) => P({ store: v })}/></label>
+      </div>
+    </div>` : null}
+
+    <div class="grid3">
+      <label class="fld"><span>Количество</span><${NumIn} value=${it.qtyAuto ? qty : it.qty} disabled=${dis || !!it.qtyAuto} min=${0} onChange=${(v) => P({ qty: v })}/></label>
+      <label class="fld"><span>Мярка</span><select class="in" disabled=${dis} value=${it.unit} onChange=${(ev) => P({ unit: ev.target.value })}>${UNITS.map((u) => html`<option value=${u}>${u}</option>`)}</select></label>
+      <label class="fld"><span>Категория</span><select class="in" disabled=${dis} value=${it.cat} onChange=${(ev) => P({ cat: ev.target.value })}>${CATS.map((c) => html`<option value=${c.id}>${c.name}</option>`)}</select></label>
+    </div>
+    ${it.cat === 'material' || it.unit === 'м²' ? html`<label class="fld"><span>Сметни количеството от стаята (+10% фира)</span>
+      <select class="in" disabled=${dis} value=${it.qtyAuto || ''} onChange=${(ev) => P({ qtyAuto: ev.target.value, unit: ev.target.value ? 'м²' : it.unit })}>
+        <option value="">Ръчно</option><option value="floor">По площта на пода</option><option value="walls">По площта на стените</option></select></label>` : null}
+    <label class="fld"><span>Стая</span><select class="in" disabled=${dis} value=${it.roomId} onChange=${(ev) => { P({ roomId: ev.target.value }); setRoomId(ev.target.value); }}>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>
+
+    ${physical ? html`<div class="box">
+      <div class="box-h">Размери<span class="row" style="gap:8px;font-weight:600;font-size:13px">На плана <button class=${'sw' + (it.placed ? ' on' : '')} disabled=${dis} onClick=${() => P({ placed: !it.placed })} aria-label="На плана"></button></span></div>
+      <div class="grid3">
+        <label class="fld"><span>Ширина</span><${NumIn} value=${e.w} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ w: v })}/></label>
+        <label class="fld"><span>Дълбочина</span><${NumIn} value=${e.d} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ d: v })}/></label>
+        <label class="fld"><span>Височина</span><${NumIn} value=${e.h} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ h: v })}/></label>
+      </div>
+      <div class="row"><span class="mu" style="font-size:12.5px">Заема ${num(((Number(e.w) || 0) * (Number(e.d) || 0)) / 10000, 2)} м²</span><span class="grow"></span>
+        ${canEdit && it.placed ? html`<button class="btn sm" onClick=${() => rotate(it.id)}>${I.rot()} Завърти</button>` : null}</div>
+    </div>` : null}
+
+    <div class="box">
+      <div class="box-h">Доставка ${eta ? html`<span class="mu" style="font-weight:600;font-size:13px">${fDateLong(eta)}</span>` : null}</div>
+      <div class="chips">${STATUSES.map((s) => html`<button class=${'chip' + (it.status === s.id ? ' on' : '')} disabled=${dis} onClick=${() => P({ status: s.id, ...(s.id === 'ordered' && !it.orderedAt ? { orderedAt: todayStr() } : {}) })}>${s.name}</button>`)}</div>
+      <div class="grid2">
+        <label class="fld"><span>Срок за доставка</span><${NumIn} value=${e.days} disabled=${dis} min=${0} suf="дни" onChange=${(v) => P({ days: v })}/></label>
+        ${it.status === 'ordered' ? html`<label class="fld"><span>Поръчано на</span><input class="in" type="date" disabled=${dis} value=${it.orderedAt} onChange=${(ev) => P({ orderedAt: ev.target.value })}/></label>` : null}
+      </div>
+    </div>
+
+    ${it.cat === 'appliance' ? html`<div class="box">
+      <div class="box-h">Ток <span class="mu" style="font-weight:600;font-size:13px">${num(((it.watts || 0) * (it.hours || 0) * 30) / 1000, 0)} kWh/месец${!hp && doc.kwhPrice ? ' · ' + money(((it.watts || 0) * (it.hours || 0) * 30 * doc.kwhPrice) / 1000, doc) : ''}</span></div>
+      <div class="grid2">
+        <label class="fld"><span>Мощност</span><${NumIn} value=${it.watts} disabled=${dis} min=${0} suf="W" onChange=${(v) => P({ watts: v })}/></label>
+        <label class="fld"><span>Работи на ден</span><${NumIn} value=${it.hours} disabled=${dis} min=${0} suf="ч" onChange=${(v) => P({ hours: v })}/></label>
+      </div></div>` : null}
+
+    ${!hp && e.url ? html`<div class="box">
+      <div class="box-h">${I.bell()} Следи цената<button class=${'sw' + (it.watch !== false ? ' on' : '')} disabled=${dis} onClick=${() => P({ watch: it.watch === false })} aria-label="Следи цената"></button></div>
+      ${h.length > 1 ? html`<div class="hist" title="История на цената">${h.map((x) => html`<i style=${`height:${Math.max(8, (x.p / hMax) * 100)}%`} title=${`${x.t}: ${money(x.p, doc)}`}></i>`)}</div>
+        <span class="mu" style="font-size:12px">От ${money(h[0].p, doc)} (${h[0].t}) до ${money(h[h.length - 1].p, doc)}</span>`
+        : html`<span class="mu" style="font-size:12.5px">При „Обнови цените“ ще проверя магазина и ще те предупредя, ако поевтинее.</span>`}
+    </div>` : null}
+
+    <label class="fld"><span>Бележка</span><textarea class="in" disabled=${dis} onChange=${(ev) => P({ note: ev.target.value })} placeholder="Цвят, модел, уговорки…">${it.note}</textarea></label>
+
+    <${Comments} list=${myComments} pid=${pid} itemId=${it.id} canComment=${canComment} user=${user} setComments=${setComments}/>
+
+    ${canEdit ? html`<div class="actions"><button class="btn sm" onClick=${dup}>${I.copy()} Дублирай</button><button class="btn sm danger" onClick=${() => removeItem(it.id)}>${I.trash()} Изтрий</button></div>` : null}`;
+}
+
+function Comments({ list, pid, itemId, canComment, user, setComments }) {
+  const [t, setT] = useState('');
+  if (!list.length && !canComment) return null;
+  const send = async () => {
+    if (!t.trim()) return;
+    try { await B.addComment(pid, itemId, t.trim(), (user.user_metadata && user.user_metadata.name) || user.email || 'Аз'); setT(''); setComments(await B.listComments(pid)); } catch (e) { toast(e.message); }
+  };
+  return html`<div class="box"><div class="box-h">Коментари</div>
+    ${list.map((c) => html`<div class="cmt"><small>${c.author_name || ''} · ${new Date(c.created_at).toLocaleString('bg-BG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+      ${c.user_id === user.id || c.mine ? html` · <button class="link" style="font-size:11.5px;color:var(--mu)" onClick=${async () => { await B.deleteComment(pid, c.id); setComments(await B.listComments(pid)); }}>изтрий</button>` : null}</small>${c.body}</div>`)}
+    ${canComment ? html`<div class="copy"><input class="in" value=${t} onInput=${(e) => setT(e.target.value)} placeholder="Напиши коментар…" onKeyDown=${(e) => e.key === 'Enter' && send()}/><button class="btn" onClick=${send}>Прати</button></div>` : null}
+  </div>`;
+}
+
+// ---------------- Стая ----------------
+function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m }) {
+  if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
+  const dis = !canEdit;
+  const add = (kind) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; r[kind].push(kind === 'doors' ? { id: uid(), wall: 's', off: 20, width: 90, hinge: 'l' } : { id: uid(), wall: 'n', off: 40, width: 120 }); });
+  const del = () => {
+    const n = doc.items.filter((i) => i.roomId === room.id).length;
+    if (!confirm(`Да изтрия ли „${room.name}“${n ? ` и ${n} позиции в нея` : ''}?`)) return;
+    mut((d) => { d.rooms = d.rooms.filter((r) => r.id !== room.id); d.items = d.items.filter((i) => i.roomId !== room.id); });
+    const next = doc.rooms.find((r) => r.id !== room.id); setRoomId(next && next.id); setSelId(null);
+  };
+  const items = doc.items.filter((i) => i.roomId === room.id);
+  return html`
+    <div class="ins-h"><div class="ins-img">${I.plan()}</div><div style="flex:1;min-width:0"><div class="ins-cat">Стая</div>
+      <input class="title" value=${room.name} disabled=${dis} onChange=${(e) => patchRoom({ name: e.target.value })} aria-label="Име на стаята"/></div></div>
+    <div class="grid3">
+      <label class="fld"><span>Ширина</span><${NumIn} value=${room.w} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ w: v })}/></label>
+      <label class="fld"><span>Дължина</span><${NumIn} value=${room.d} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ d: v })}/></label>
+      <label class="fld"><span>Височина</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
+    </div>
+    <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd><dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
+      <dt>Позиции</dt><dd>${items.length}${!hp ? ' · ' + m(items.reduce((s, i) => s + itemTotal(i, doc), 0)) : ''}</dd></dl>
+    <div class="box"><div class="box-h">Врати ${canEdit ? html`<button class="btn sm" onClick=${() => add('doors')}>${I.plus()} Врата</button>` : null}</div>
+      ${(room.doors || []).map((d) => html`<button class="link" style="color:var(--fg)" onClick=${() => select('o:' + d.id)}>${I.door()} ${d.width} см, ${WALLN[d.wall]} стена</button>`)}
+      ${!(room.doors || []).length ? html`<span class="mu" style="font-size:13px">Няма врати.</span>` : null}</div>
+    <div class="box"><div class="box-h">Прозорци ${canEdit ? html`<button class="btn sm" onClick=${() => add('windows')}>${I.plus()} Прозорец</button>` : null}</div>
+      ${(room.windows || []).map((d) => html`<button class="link" style="color:var(--fg)" onClick=${() => select('o:' + d.id)}>${I.win()} ${d.width} см, ${WALLN[d.wall]} стена</button>`)}
+      ${!(room.windows || []).length ? html`<span class="mu" style="font-size:13px">Няма прозорци.</span>` : null}</div>
+    <span class="mu" style="font-size:12.5px">Вратите и прозорците се местят с влачене по стената на плана.</span>
+    ${canEdit && doc.rooms.length > 1 ? html`<div class="actions"><button class="btn sm danger" onClick=${del}>${I.trash()} Изтрий стаята</button></div>` : null}`;
+}
+
+function OpeningDetails({ room, selId, mut, canEdit, select }) {
+  const id = selId.slice(2);
+  const kind = (room.doors || []).some((d) => d.id === id) ? 'doors' : 'windows';
+  const op = (room[kind] || []).find((o) => o.id === id);
+  if (!op) return html`<div class="empty">Няма такъв отвор.</div>`;
+  const P = (p) => mut((d) => Object.assign(d.rooms.find((r) => r.id === room.id)[kind].find((o) => o.id === id), p));
+  const dis = !canEdit;
+  const len = op.wall === 'n' || op.wall === 's' ? room.w : room.d;
+  return html`
+    <div class="ins-h"><div class="ins-img">${kind === 'doors' ? I.door() : I.win()}</div><div><div class="ins-cat">${room.name}</div><b style="font-size:18px">${kind === 'doors' ? 'Врата' : 'Прозорец'}</b></div></div>
+    <label class="fld"><span>Стена</span><div class="chips">${['n', 'e', 's', 'w'].map((w) => html`<button class=${'chip' + (op.wall === w ? ' on' : '')} disabled=${dis} onClick=${() => P({ wall: w, off: Math.min(op.off, (w === 'n' || w === 's' ? room.w : room.d) - op.width) })}>${WALLN[w]}</button>`)}</div></label>
+    <div class="grid2">
+      <label class="fld"><span>Ширина</span><${NumIn} value=${op.width} disabled=${dis} min=${30} suf="см" onChange=${(v) => P({ width: v })}/></label>
+      <label class="fld"><span>От ъгъла</span><${NumIn} value=${op.off} disabled=${dis} min=${0} suf="см" onChange=${(v) => P({ off: Math.min(v, len - op.width) })}/></label>
+    </div>
+    ${kind === 'doors' ? html`<label class="fld"><span>Панти</span><div class="chips"><button class=${'chip' + (op.hinge !== 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'l' })}>отляво</button><button class=${'chip' + (op.hinge === 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'r' })}>отдясно</button></div></label>` : null}
+    <div class="actions"><button class="btn sm" onClick=${() => select('room')}>${I.back()} Към стаята</button>
+      ${canEdit ? html`<button class="btn sm danger" onClick=${() => { mut((d) => { const r = d.rooms.find((r) => r.id === room.id); r[kind] = r[kind].filter((o) => o.id !== id); }); select('room'); }}>${I.trash()} Махни</button>` : null}</div>`;
+}
+
+// ---------------- График ----------------
+function Timeline({ doc, calc, select, selId, setRoomId }) {
+  const rows = [];
+  for (const it of doc.items) {
+    if (it.status === 'delivered') continue;
+    const e = eff(it);
+    const start = it.status === 'ordered' && it.orderedAt ? new Date(it.orderedAt + 'T12:00:00') : new Date();
+    rows.push({ id: it.id, room: it.roomId, name: e.name, s: start, e: itemEta(it), ordered: it.status === 'ordered' });
+  }
+  for (const c of doc.contractors || []) if (c.start && c.end) rows.push({ id: 'c:' + c.id, name: c.name + (c.trade ? ' · ' + c.trade : ''), s: new Date(c.start + 'T12:00:00'), e: new Date(c.end + 'T12:00:00'), work: true });
+  rows.sort((a, b) => a.e - b.e);
+  if (!rows.length) return html`<div class="empty">${I.check()}<span>Няма чакащи доставки или работи.</span></div>`;
+  const t0 = Math.min(Date.now(), ...rows.map((r) => r.s.getTime())) - 864e5, t1 = Math.max(...rows.map((r) => r.e.getTime())) + 864e5 * 3;
+  const X = (t) => ((t - t0) / (t1 - t0)) * 100;
+  const lastId = rows[rows.length - 1].id;
+  return html`<div><b>Кога пристига всичко</b><div class="mu" style="font-size:12.5px">Готово до ${fDateLong(calc.ready)}. Червеното е това, което забавя най-много.</div></div>
+    <div class="gantt">
+      ${rows.map((r) => html`<div class=${'g-row' + (r.id === selId ? ' sel' : '') + (r.id === lastId ? ' last' : '')} onClick=${() => { if (!r.work) { setRoomId(r.room); select(r.id); } }}>
+        <span class="g-lbl" title=${r.name}>${r.name}</span>
+        <span class="g-track"><i class="g-bar" style=${`left:${X(r.s)}%;width:${Math.max(1, X(r.e) - X(r.s))}%;${r.work ? 'background:var(--g-work)' : ''}`}></i><em style=${`left:${Math.min(80, X(r.e))}%`}>${fDate(r.e)}</em></span>
+      </div>`)}
+      <i class="g-ready" style=${`left:calc(var(--lw) + (100% - var(--lw)) * ${X(calc.ready) / 100})`}><b>Готово</b></i>
+    </div>
+    <span class="mu" style="font-size:12px">Срокът се смята от датата на поръчка плюс дните за доставка. Непоръчаното се смята от днес.</span>`;
+}
+
+// ---------------- Пазаруване ----------------
+function Shopping({ doc, mut, canEdit, hp, m, select, setRoomId }) {
+  const list = doc.items.filter((i) => i.status !== 'delivered');
+  const by = {};
+  for (const it of list) { const s = eff(it).store || 'Без магазин'; (by[s] = by[s] || []).push(it); }
+  const stores = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
+  if (!stores.length) return html`<div class="empty">${I.check()}<span>Всичко е купено и доставено.</span></div>`;
+  const toggle = (it) => mut((d) => { const x = d.items.find((i) => i.id === it.id); if (x.status === 'ordered') { x.status = 'toorder'; } else { x.status = 'ordered'; x.orderedAt = x.orderedAt || todayStr(); } });
+  return html`<div class="mu" style="font-size:12.5px">Отметни, когато поръчаш. Доставеното изчезва от списъка.</div>
+    <div class="shop">${stores.map((s) => html`<div class="shop-h"><span>${s}</span>${!hp ? html`<span class="num">${m(by[s].filter((i) => i.status !== 'ordered').reduce((a, i) => a + itemTotal(i, doc), 0))}</span>` : null}</div>
+      ${by[s].map((it) => { const e = eff(it), done = it.status === 'ordered'; return html`<div class=${'shop-r' + (done ? ' done' : '')}>
+        <button class=${'ck' + (done ? ' on' : '')} disabled=${!canEdit} onClick=${() => toggle(it)} aria-label="Поръчано">${done ? I.check() : null}</button>
+        <div style="min-width:0"><div class="shop-n it-n" style="cursor:pointer" onClick=${() => { setRoomId(it.roomId); select(it.id); }}>${e.name}</div>
+          <small class="mu">${num(effQty(it, doc), 1)} ${it.unit}${e.url && !hp ? html` · <a href=${e.url} target="_blank" rel="noopener noreferrer">линк</a>` : ''}</small></div>
+        ${!hp ? html`<span class="num" style="font-weight:700">${m(itemTotal(it, doc))}</span>` : html`<span></span>`}
+      </div>`; })}`)}</div>`;
+}
+
+// ---------------- Майстори ----------------
+function Crew({ doc, mut, canEdit, m }) {
+  const list = doc.contractors || [];
+  const [open, setOpen] = useState(null);
+  const add = () => { const id = uid(); mut((d) => { d.contractors = d.contractors || []; d.contractors.push({ id, name: 'Нов майстор', trade: '', phone: '', price: 0, start: '', end: '', payments: [] }); }); setOpen(id); };
+  const P = (id, p) => mut((d) => Object.assign(d.contractors.find((c) => c.id === id), p));
+  const paidAll = list.reduce((s, c) => s + (c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0), 0);
+  const agreed = list.reduce((s, c) => s + (Number(c.price) || 0), 0);
+  return html`<div class="row"><div class="grow"><b>Майстори и плащания</b><div class="mu" style="font-size:12.5px">Платено ${m(paidAll)} от ${m(agreed)}. Остават ${m(Math.max(0, agreed - paidAll))}.</div></div>
+      ${canEdit ? html`<button class="btn sm pri" onClick=${add}>${I.plus()} Майстор</button>` : null}</div>
+    ${!list.length ? html`<div class="empty">${I.user()}<span>Добави майсторите, уговорената цена и капарото. Сумата влиза в бюджета, а датите в графика.</span></div>` : null}
+    ${list.map((c) => { const paid = (c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0); const isOpen = open === c.id; const dis = !canEdit;
+      return html`<div class="box">
+        <div class="box-h" style="cursor:pointer" onClick=${() => setOpen(isOpen ? null : c.id)}><span>${c.name}${c.trade ? html` <span class="mu" style="font-weight:500">· ${c.trade}</span>` : null}</span>
+          <span class=${'tag ' + (paid >= (Number(c.price) || 0) && c.price ? 'ok' : paid ? 'wa' : 'mu')}>${paid >= (Number(c.price) || 0) && c.price ? 'платено' : `остават ${m(Math.max(0, (Number(c.price) || 0) - paid))}`}</span></div>
+        ${c.phone && !isOpen ? html`<a class="link" href=${'tel:' + c.phone.replace(/\s/g, '')}>${c.phone}</a>` : null}
+        ${isOpen ? html`
+          <div class="grid2"><label class="fld"><span>Име</span><${TextIn} value=${c.name} disabled=${dis} onChange=${(v) => P(c.id, { name: v })}/></label>
+            <label class="fld"><span>Какво прави</span><${TextIn} value=${c.trade} disabled=${dis} placeholder="плочки, ел., боя…" onChange=${(v) => P(c.id, { trade: v })}/></label>
+            <label class="fld"><span>Телефон</span><${TextIn} value=${c.phone} disabled=${dis} type="tel" onChange=${(v) => P(c.id, { phone: v })}/></label>
+            <label class="fld"><span>Уговорена цена</span><${NumIn} value=${c.price} disabled=${dis} min=${0} suf=${doc.currency} onChange=${(v) => P(c.id, { price: v })}/></label>
+            <label class="fld"><span>Започва</span><input class="in" type="date" disabled=${dis} value=${c.start} onChange=${(e) => P(c.id, { start: e.target.value })}/></label>
+            <label class="fld"><span>Свършва</span><input class="in" type="date" disabled=${dis} value=${c.end} onChange=${(e) => P(c.id, { end: e.target.value })}/></label></div>
+          <div class="hr"></div>
+          <b style="font-size:13px">Плащания</b>
+          ${(c.payments || []).map((p) => html`<div class="row"><input class="in sm" type="date" style="max-width:140px" disabled=${dis} value=${p.date} onChange=${(e) => mut((d) => { d.contractors.find((x) => x.id === c.id).payments.find((x) => x.id === p.id).date = e.target.value; })}/>
+            <${TextIn} cls="in sm" value=${p.note} disabled=${dis} placeholder="капаро…" onChange=${(v) => mut((d) => { d.contractors.find((x) => x.id === c.id).payments.find((x) => x.id === p.id).note = v; })}/>
+            <div style="width:110px;flex:none"><${NumIn} cls="in sm" value=${p.amount} disabled=${dis} suf=${doc.currency} onChange=${(v) => mut((d) => { d.contractors.find((x) => x.id === c.id).payments.find((x) => x.id === p.id).amount = v; })}/></div>
+            ${canEdit ? html`<button class="btn ghost sm icon" onClick=${() => mut((d) => { const x = d.contractors.find((x) => x.id === c.id); x.payments = x.payments.filter((y) => y.id !== p.id); })} aria-label="Махни">${I.x()}</button>` : null}</div>`)}
+          ${canEdit ? html`<div class="actions"><button class="btn sm" onClick=${() => mut((d) => { d.contractors.find((x) => x.id === c.id).payments.push({ id: uid(), date: todayStr(), amount: 0, note: (c.payments || []).length ? '' : 'капаро' }); })}>${I.plus()} Плащане</button>
+            <span class="grow"></span><button class="btn sm danger" onClick=${() => { if (confirm('Да махна ли майстора?')) mut((d) => { d.contractors = d.contractors.filter((x) => x.id !== c.id); }); }}>${I.trash()}</button></div>` : null}` : null}
+      </div>`; })}`;
+}
+
+// ---------------- Още: ток, снимки, експорт ----------------
+function More({ doc, room, mut, canEdit, hp, m, calc, pid }) {
+  const apps = doc.items.filter((i) => i.cat === 'appliance' && i.watts);
+  const kwh = apps.reduce((s, i) => s + ((i.watts || 0) * (i.hours || 0) * 30) / 1000, 0);
+  return html`
+    <div class="box"><div class="box-h">${I.bolt()} Ток от уредите</div>
+      ${apps.length ? html`<dl class="kv">${apps.map((i) => html`<dt>${eff(i).name}</dt><dd>${num(((i.watts || 0) * (i.hours || 0) * 30) / 1000, 0)} kWh</dd>`)}</dl>
+        <div class="hr"></div><div class="row"><b class="grow">Общо на месец</b><b>${num(kwh, 0)} kWh${!hp && doc.kwhPrice ? ' ≈ ' + money(kwh * doc.kwhPrice, doc) : ''}</b></div>
+        ${canEdit && !hp ? html`<label class="fld"><span>Цена на 1 kWh</span><${NumIn} value=${doc.kwhPrice} min=${0} suf=${doc.currency} onChange=${(v) => mut((d) => { d.kwhPrice = v; })}/></label>` : null}`
+      : html`<span class="mu" style="font-size:13px">Добави уреди с мощност (W) и часове на ден, за да видиш сметката.</span>`}
+    </div>
+    ${room ? html`<${Photos} doc=${doc} room=${room} mut=${mut} canEdit=${canEdit} pid=${pid}/>` : null}
+    <div class="box"><div class="box-h">${I.down()} Експорт</div>
+      <div class="actions"><button class="btn" onClick=${() => exportExcel(doc, hp)}>Excel</button><button class="btn" onClick=${() => exportPdf(doc, calc, hp)}>PDF</button></div>
+      <span class="mu" style="font-size:12.5px">Всички стаи, позиции, цени, майстори и плащания.</span></div>`;
+}
+
+function Photos({ doc, room, mut, canEdit, pid }) {
+  const [urls, setUrls] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [cmp, setCmp] = useState(false);
+  const [view, setView] = useState(null);
+  const photos = room.photos || [];
+  useEffect(() => { photos.forEach((p) => { if (!urls[p.id]) B.photoUrl(p).then((u) => setUrls((o) => ({ ...o, [p.id]: u }))).catch(() => {}); }); }, [photos.length, room.id]);
+  const up = async (files, kind) => {
+    setBusy(true);
+    try {
+      for (const f of files) { const r = await B.uploadPhoto(pid, f); mut((d) => { const x = d.rooms.find((y) => y.id === room.id); x.photos = x.photos || []; x.photos.push({ id: uid(), kind, t: todayStr(), ...r }); }); }
+    } catch (e) { toast(e.message, 4500); }
+    setBusy(false);
+  };
+  const before = photos.filter((p) => p.kind === 'before'), after = photos.filter((p) => p.kind === 'after');
+  const box = (kind, arr, label) => html`<div><div class="mu" style="font-size:12px;font-weight:700;margin-bottom:6px">${label}</div><div class="photos">
+    ${arr.map((p) => html`<button class="photo" onClick=${() => setView(p)}>${urls[p.id] ? html`<img src=${urls[p.id]} alt=${label} loading="lazy"/>` : null}<span>${p.t}</span></button>`)}
+    ${canEdit ? html`<label class="photo add">${busy ? '…' : '+ Снимка'}<input type="file" accept="image/*" multiple class="sr" onChange=${(e) => up([...e.target.files], kind)}/></label>` : null}
+  </div></div>`;
+  return html`<div class="box"><div class="box-h">${I.cam()} Снимки · ${room.name}${before.length && after.length ? html`<button class="btn sm" onClick=${() => setCmp(true)}>Преди / след</button>` : null}</div>
+    ${box('before', before, 'Преди')}${box('after', after, 'След')}
+    ${cmp ? html`<${Modal} title=${'Преди и след · ' + room.name} onClose=${() => setCmp(false)} wide><${Compare} a=${urls[before[before.length - 1].id]} b=${urls[after[after.length - 1].id]}/><//>` : null}
+    ${view ? html`<${Modal} title=${(view.kind === 'before' ? 'Преди' : 'След') + ' · ' + view.t} onClose=${() => setView(null)} wide>
+      <img src=${urls[view.id]} alt="" style="width:100%;border-radius:12px"/>
+      ${canEdit ? html`<div class="actions"><button class="btn sm danger" onClick=${async () => { await B.deletePhoto(view); mut((d) => { const x = d.rooms.find((y) => y.id === room.id); x.photos = x.photos.filter((p) => p.id !== view.id); }); setView(null); }}>${I.trash()} Изтрий снимката</button></div>` : null}<//>` : null}
+  </div>`;
+}
+
+function Compare({ a, b }) {
+  const [x, setX] = useState(50);
+  const ref = useRef(null);
+  const mv = (e) => { if (e.buttons === 0 && e.pointerType === 'mouse') return; const r = ref.current.getBoundingClientRect(); setX(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); };
+  return html`<div class="compare" ref=${ref} style=${`--x:${x}%`} onPointerDown=${(e) => { ref.current.setPointerCapture(e.pointerId); mv(e); }} onPointerMove=${mv}>
+    <img src=${a} alt="Преди"/><img class="after" src=${b} alt="След"/><i class="bar2"></i><em style="left:8px">Преди</em><em style="right:8px">След</em></div>`;
+}
+
+// ---------------- Експорт ----------------
+function rowsOf(doc, hp) {
+  return doc.items.map((it) => { const e = eff(it); const r = doc.rooms.find((x) => x.id === it.roomId);
+    return { 'Стая': r ? r.name : '', 'Категория': catName(it.cat), 'Име': e.name, 'Магазин': e.store || '', ...(hp ? {} : { 'Цена': Number(e.price) || 0 }), 'Количество': effQty(it, doc), 'Мярка': it.unit, ...(hp ? {} : { 'Общо': Math.round(itemTotal(it, doc) * 100) / 100 }), 'Статус': statusOf(it.status).name, 'Доставка': itemEta(it) ? itemEta(it).toLocaleDateString('bg-BG') : 'доставено', 'Размер (см)': `${e.w}×${e.d}×${e.h}`, ...(hp ? {} : { 'Линк': e.url || '' }), 'Бележка': it.note || '' }; });
+}
+async function exportExcel(doc, hp) {
+  if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  const X = window.XLSX, wb = X.utils.book_new();
+  X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rowsOf(doc, hp)), 'Позиции');
+  if (!hp && (doc.contractors || []).length) {
+    const rows = []; for (const c of doc.contractors) { const paid = (c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0); rows.push({ 'Майстор': c.name, 'Работа': c.trade, 'Телефон': c.phone, 'Уговорено': Number(c.price) || 0, 'Платено': paid, 'Остава': (Number(c.price) || 0) - paid, 'От': c.start, 'До': c.end }); }
+    X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), 'Майстори');
+  }
+  X.utils.book_append_sheet(wb, X.utils.json_to_sheet(doc.rooms.map((r) => ({ 'Стая': r.name, 'Ширина (см)': r.w, 'Дължина (см)': r.d, 'Височина (см)': r.h, 'Под (м²)': Math.round(roomArea(r) * 100) / 100, 'Стени (м²)': Math.round(wallArea(r) * 10) / 10 }))), 'Стаи');
+  X.writeFile(wb, (doc.name || 'ремонт').replace(/[\\/:*?"<>|]/g, '') + '.xlsx');
+}
+function exportPdf(doc, calc, hp) {
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = rowsOf(doc, hp);
+  const cols = Object.keys(rows[0] || { 'Име': '' }).filter((k) => !['Линк', 'Бележка', 'Размер (см)'].includes(k));
+  const body = `<div class="print-doc"><h1 style="margin:0 0 4px">${esc(doc.name)}</h1>
+    <p style="margin:0 0 14px;color:#555">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²${hp ? '' : ` · Общо ${esc(money(calc.total, doc))}${doc.budget ? ` от бюджет ${esc(money(doc.budget, doc))}` : ''}`} · Готово до ${esc(fDateLong(calc.ready))}</p>
+    <table><thead><tr>${cols.map((c) => `<th class="${['Цена', 'Общо', 'Количество'].includes(c) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td class="${['Цена', 'Общо', 'Количество'].includes(c) ? 'r' : ''}">${typeof r[c] === 'number' && (c === 'Цена' || c === 'Общо') ? esc(money(r[c], doc)) : esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    ${!hp && (doc.contractors || []).length ? `<h3>Майстори</h3><table><tr><th>Майстор</th><th>Работа</th><th class="r">Уговорено</th><th class="r">Платено</th></tr>${doc.contractors.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.trade)}</td><td class="r">${esc(money(Number(c.price) || 0, doc))}</td><td class="r">${esc(money((c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0), doc))}</td></tr>`).join('')}</table>` : ''}
+    <p style="color:#888;font-size:11px;margin-top:18px">Изготвено на ${new Date().toLocaleDateString('bg-BG')}</p></div>`;
+  const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(`<!doctype html><html lang="bg"><head><meta charset="utf-8"><title>${esc(doc.name)}</title><link rel="stylesheet" href="${new URL('css/app.css', location.href)}"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap"><style>body{background:#fff}</style></head><body>${body}</body></html>`); f.contentDocument.close();
+  setTimeout(() => { f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000); }, 700);
+}
+
+// ---------------- Модални прозорци ----------------
+export function AddItemModal({ doc, room, onClose, onAdd }) {
+  const [p, setP] = useState({ name: '', cat: 'furniture', price: 0, w: 100, d: 60, h: 80, url: '', store: '', unit: 'бр', days: 7, placed: true });
+  const [busy, setBusy] = useState(false);
+  const [preset, setPreset] = useState(null);
+  const S = (x) => setP((o) => ({ ...o, ...x }));
+  const pick = (pr) => { setPreset(pr.name); S({ name: pr.name, cat: pr.cat, w: pr.w, d: pr.d, h: pr.h, watts: pr.watts || 0, hours: pr.hours || 0, placed: true, unit: 'бр' }); };
+  const grab = async () => {
+    if (!p.url) return; setBusy(true);
+    try { const r = await B.fetchProduct(p.url); S({ name: r.name ? r.name.slice(0, 80) : p.name, price: r.price || p.price, img: r.image || '', store: r.store || p.store, priceHistory: r.price ? [{ t: todayStr(), p: r.price }] : [] }); if (!r.price) toast('Не намерих цената. Въведи я ръчно.'); }
+    catch (e) { toast(e.message, 4500); }
+    setBusy(false);
+  };
+  const isPhys = p.cat === 'furniture' || p.cat === 'appliance' || p.cat === 'other';
+  const go = () => {
+    const x = { ...p, name: p.name.trim() || (p.cat === 'material' ? 'Материал' : 'Нова позиция') };
+    if (!isPhys) { x.placed = false; if (p.cat === 'material' && p.unit === 'м²') x.qtyAuto = 'floor'; }
+    if (x.placed) { x.x = Math.max(0, Math.round((room.w - x.w) / 2)); x.y = Math.max(0, Math.round((room.d - x.d) / 2)); }
+    onAdd([x]);
+  };
+  return html`<${Modal} title=${'Добави в ' + (room ? room.name : 'стаята')} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави</button>`}>
+    <label class="fld"><span>Линк от магазин (по желание)</span><div class="copy"><input class="in" value=${p.url} placeholder="Постави линк към продукта" onInput=${(e) => S({ url: e.target.value.trim() })} onPaste=${() => setTimeout(grab, 50)}/>
+      <button class="btn" onClick=${grab} disabled=${busy || !p.url}>${busy ? 'Чета…' : 'Вземи'}</button></div></label>
+    <div class="chips">${CATS.map((c) => html`<button class=${'chip' + (p.cat === c.id ? ' on' : '')} onClick=${() => S({ cat: c.id, unit: c.id === 'material' ? 'м²' : c.id === 'work' ? 'час' : 'бр', placed: c.id === 'furniture' || c.id === 'appliance' })}>${c.name}</button>`)}</div>
+    ${isPhys ? html`<div class="presets">${PRESETS.filter((x) => x.cat === p.cat || (p.cat === 'other')).map((x) => html`<button class=${'preset' + (preset === x.name ? ' on' : '')} onClick=${() => pick(x)}>${x.name}<small>${x.w}×${x.d} см</small></button>`)}</div>` : null}
+    <label class="fld"><span>Име</span><input class="in" value=${p.name} onInput=${(e) => S({ name: e.target.value })} placeholder=${p.cat === 'material' ? 'напр. Ламинат дъб' : 'напр. Диван „Велур“'}/></label>
+    <div class="grid3">
+      <label class="fld"><span>Цена за ${p.unit}</span><${NumIn} value=${p.price} min=${0} suf=${doc.currency} onChange=${(v) => S({ price: v })}/></label>
+      <label class="fld"><span>Мярка</span><select class="in" value=${p.unit} onChange=${(e) => S({ unit: e.target.value })}>${UNITS.map((u) => html`<option value=${u}>${u}</option>`)}</select></label>
+      <label class="fld"><span>Доставка</span><${NumIn} value=${p.days} min=${0} suf="дни" onChange=${(v) => S({ days: v })}/></label>
+    </div>
+    ${isPhys ? html`<div class="grid3">
+      <label class="fld"><span>Ширина</span><${NumIn} value=${p.w} min=${1} suf="см" onChange=${(v) => S({ w: v })}/></label>
+      <label class="fld"><span>Дълбочина</span><${NumIn} value=${p.d} min=${1} suf="см" onChange=${(v) => S({ d: v })}/></label>
+      <label class="fld"><span>Височина</span><${NumIn} value=${p.h} min=${1} suf="см" onChange=${(v) => S({ h: v })}/></label></div>` : null}
+    ${p.cat === 'material' && p.unit === 'м²' ? html`<span class="mu" style="font-size:12.5px">Количеството ще се сметне от площта на пода +10%. Може да го смениш после.</span>` : null}
+  <//>`;
+}
+
+export function ShareModal({ pid, doc, onClose }) {
+  const [links, setLinks] = useState(null), [members, setMembers] = useState([]);
+  const [role, setRole] = useState('viewer'), [hide, setHide] = useState(false);
+  const load = () => { B.listLinks(pid).then(setLinks).catch((e) => toast(e.message)); B.listMembers(pid).then(setMembers).catch(() => {}); };
+  useEffect(() => { if (B.cloud) load(); }, []);
+  if (!B.cloud) return html`<${Modal} title="Сподели проекта" onClose=${onClose}><div class="local-note">Споделянето работи, след като свържем облака (Supabase). Дотогава проектът е само в този браузър.</div><//>`;
+  const url = (t) => `${location.origin}${location.pathname}#/join/${t}`;
+  const make = async () => { try { const t = await B.createLink(pid, role, role === 'editor' ? false : hide); await copy(url(t)); load(); } catch (e) { toast(e.message); } };
+  const copy = async (u) => {
+    try { if (navigator.share && matchMedia('(max-width: 860px)').matches) { await navigator.share({ title: doc.name, text: `Виж проекта „${doc.name}“`, url: u }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(u); toast('Линкът е копиран. Прати го на когото искаш.'); } catch { prompt('Копирай линка:', u); }
+  };
+  const RO = [['viewer', 'Само преглед'], ['commenter', 'Преглед и коментари'], ['editor', 'Може да редактира']];
+  return html`<${Modal} title="Сподели проекта" onClose=${onClose}>
+    <span class="mu">Направи линк и го прати на майстор или приятел (Viber, WhatsApp, имейл). Той си прави акаунт и вижда само този проект.</span>
+    <div class="box">
+      <label class="fld"><span>Какво може да прави</span><div class="chips">${RO.map(([k, n]) => html`<button class=${'chip' + (role === k ? ' on' : '')} onClick=${() => setRole(k)}>${n}</button>`)}</div></label>
+      ${role !== 'editor' ? html`<div class="row"><button class=${'sw' + (hide ? ' on' : '')} onClick=${() => setHide(!hide)} aria-label="Скрий цените"></button><span>Скрий цените и бюджета</span></div>` : html`<span class="mu" style="font-size:12.5px">Който редактира, вижда и цените.</span>`}
+      <button class="btn pri" onClick=${make}>${I.link()} Направи линк и го копирай</button>
+    </div>
+    ${links && links.length ? html`<div><b>Активни линкове</b>${links.map((l) => html`<div class="member"><span class="member-n">${RO.find((r) => r[0] === l.role)[1]}${l.hide_prices ? ', без цени' : ''}<br/><small class="mu">от ${new Date(l.created_at).toLocaleDateString('bg-BG')}</small></span>
+      <button class="btn sm" onClick=${() => copy(url(l.token))}>${I.copy()} Копирай</button><button class="btn sm danger" onClick=${async () => { await B.revokeLink(l.token); load(); toast('Линкът спря да работи. Хората, които вече са влезли, остават.'); }}>Спри</button></div>`)}</div>` : null}
+    <div><b>Хора с достъп</b>
+      ${!members.length ? html`<div class="mu" style="font-size:13px;padding:6px 0">Още никой. Когато някой отвори линка, ще се появи тук.</div>` : null}
+      ${members.map((mb) => html`<div class="member"><span class="member-n">${mb.name || mb.email}<br/><small class="mu">${mb.name ? mb.email : ''}</small></span>
+        <select class="in sm" value=${mb.role + (mb.hide_prices ? ':h' : '')} onChange=${async (e) => { const [r, h] = e.target.value.split(':'); try { await B.updateMember(pid, mb.user_id, { role: r, hide_prices: !!h }); load(); } catch (x) { toast(x.message); } }}>
+          <option value="viewer">Преглед</option><option value="viewer:h">Преглед, без цени</option><option value="commenter">Коментари</option><option value="commenter:h">Коментари, без цени</option><option value="editor">Редакция</option></select>
+        <button class="btn sm ghost icon danger" onClick=${async () => { if (confirm('Да махна ли достъпа на ' + (mb.name || mb.email) + '?')) { await B.removeMember(pid, mb.user_id); load(); } }} aria-label="Махни">${I.x()}</button></div>`)}
+    </div>
+  <//>`;
+}
+
+export function SettingsModal({ doc, mut, isOwner, onDelete, onClose }) {
+  return html`<${Modal} title="Проект" onClose=${onClose} footer=${html`<button class="btn pri" onClick=${onClose}>Готово</button>`}>
+    <label class="fld"><span>Име</span><${TextIn} value=${doc.name} onChange=${(v) => mut((d) => { d.name = v; })}/></label>
+    ${!doc.pricesHidden ? html`<div class="grid2"><label class="fld"><span>Бюджет</span><${NumIn} value=${doc.budget} min=${0} suf=${doc.currency} onChange=${(v) => mut((d) => { d.budget = v; })}/></label>
+      <label class="fld"><span>Валута</span><select class="in" value=${doc.currency} onChange=${(e) => mut((d) => { d.currency = e.target.value; })}><option value="€">€</option><option value="лв">лв</option><option value="$">$</option></select></label></div>` : null}
+    ${isOwner ? html`<div class="hr"></div><button class="btn sm danger" style="justify-self:start" onClick=${() => { if (confirm(`Да изтрия ли завинаги „${doc.name}“? Това не може да се върне.`)) onDelete(); }}>${I.trash()} Изтрий проекта</button>` : null}
+  <//>`;
+}

@@ -1,0 +1,145 @@
+// Входна точка: вход, списък с проекти, присъединяване по линк.
+import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
+import * as B from './backend.js';
+import { newProject } from './model.js';
+import { I, Toast, toast, Modal, TextIn } from './ui.js';
+import { Workspace } from './workspace.js';
+
+// Тема (светла/тъмна), запомнена на устройството
+try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+export function toggleTheme() {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const n = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = n; try { localStorage.setItem('rp.theme', n); } catch {}
+}
+
+const useHash = () => {
+  const [h, setH] = useState(location.hash);
+  useEffect(() => { const f = () => setH(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return h;
+};
+export const go = (h) => { location.hash = h; };
+
+function Auth({ joining }) {
+  const [mode, setMode] = useState('in');
+  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [name, setName] = useState('');
+  const [err, setErr] = useState(''), [info, setInfo] = useState(''), [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); setErr(''); setInfo(''); setBusy(true);
+    try {
+      if (mode === 'in') await B.signIn(email.trim(), pw);
+      else if (mode === 'up') { const needConfirm = await B.signUp(email.trim(), pw, name.trim()); if (needConfirm) setInfo('Изпратих ти писмо. Натисни линка в него и после влез.'); }
+      else { await B.resetPassword(email.trim()); setInfo('Изпратих ти писмо с линк за нова парола.'); }
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  };
+  return html`<div class="auth">
+    <div class="auth-hero">
+      <div class="brand"><span class="brand-mark">${I.logo()}</span>Планер за ремонти</div>
+      <h1>Ремонтът ти на едно място: скица, бюджет и срокове.</h1>
+      <ul>
+        <li>${I.check()}Скица на всяка стая в мащаб. Местиш мебелите и виждаш колко място остава.</li>
+        <li>${I.check()}Поставяш линк към магазина и цената влиза в бюджета.</li>
+        <li>${I.check()}Сроковете за доставка показват кога всичко ще е готово.</li>
+        <li>${I.check()}Споделяш проекта с майстори и приятели, с или без цените.</li>
+      </ul>
+      <span style="color:#9AA79E;font-size:12px">Безплатно. Данните ти са видими само за теб и хората, на които ги покажеш.</span>
+    </div>
+    <div class="auth-form"><form onSubmit=${submit}>
+      <h2>${mode === 'in' ? 'Влез' : mode === 'up' ? 'Създай акаунт' : 'Нова парола'}</h2>
+      ${joining ? html`<div class="info">Някой сподели проект с теб. Влез или си направи акаунт, за да го отвориш.</div>` : null}
+      ${mode === 'up' ? html`<label class="fld"><span>Име</span><input class="in" value=${name} onInput=${(e) => setName(e.target.value)} autocomplete="name" placeholder="Как да те виждат другите"/></label>` : null}
+      <label class="fld"><span>Имейл</span><input class="in" type="email" required value=${email} onInput=${(e) => setEmail(e.target.value)} autocomplete="email"/></label>
+      ${mode !== 'reset' ? html`<label class="fld"><span>Парола</span><input class="in" type="password" required minlength="6" value=${pw} onInput=${(e) => setPw(e.target.value)} autocomplete=${mode === 'up' ? 'new-password' : 'current-password'}/></label>` : null}
+      ${err ? html`<div class="err">${err}</div>` : null}
+      ${info ? html`<div class="info">${info}</div>` : null}
+      <button class="btn pri" disabled=${busy} style="height:44px">${busy ? 'Момент…' : mode === 'in' ? 'Влез' : mode === 'up' ? 'Създай акаунт' : 'Изпрати линк'}</button>
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap">
+        ${mode === 'in' ? html`<button type="button" class="link" onClick=${() => setMode('up')}>Нямаш акаунт? Създай</button><button type="button" class="link" style="color:var(--mu)" onClick=${() => setMode('reset')}>Забравена парола</button>`
+          : html`<button type="button" class="link" onClick=${() => setMode('in')}>Имам акаунт, искам да вляза</button>`}
+      </div>
+    </form></div>
+  </div>`;
+}
+
+function NewPassword() {
+  const [pw, setPw] = useState(''), [err, setErr] = useState('');
+  const save = async (e) => { e.preventDefault(); try { await B.setPassword(pw); toast('Паролата е сменена.'); go('#/'); } catch (x) { setErr(x.message); } };
+  return html`<div class="auth-form" style="min-height:100vh"><form onSubmit=${save}><h2>Нова парола</h2>
+    <label class="fld"><span>Парола</span><input class="in" type="password" minlength="6" required value=${pw} onInput=${(e) => setPw(e.target.value)} autocomplete="new-password"/></label>
+    ${err ? html`<div class="err">${err}</div>` : null}<button class="btn pri">Запази</button></form></div>`;
+}
+
+const ROLE = { owner: 'Твой', editor: 'Може да редактира', commenter: 'Може да коментира', viewer: 'Само преглед' };
+export const roleName = (r) => ROLE[r] || r;
+
+function Projects({ user }) {
+  const [list, setList] = useState(null);
+  const [newOpen, setNewOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [blank, setBlank] = useState(false);
+  const load = () => B.listProjects().then(setList).catch((e) => { toast(e.message); setList([]); });
+  useEffect(load, []);
+  const create = async () => {
+    const doc = newProject(name.trim() || 'Моят ремонт');
+    if (blank) { doc.items = []; doc.rooms = doc.rooms.slice(0, 1); doc.rooms[0].name = 'Стая 1'; }
+    try { const id = await B.createProject(doc); go('#/p/' + id); } catch (e) { toast(e.message); }
+  };
+  const mine = (list || []).filter((p) => p.role === 'owner'), shared = (list || []).filter((p) => p.role !== 'owner');
+  const card = (p) => html`<button class="pcard" onClick=${() => go('#/p/' + p.id)}>
+    <b>${p.name}</b>
+    ${p.role !== 'owner' ? html`<span class="mu" style="font-size:12.5px">${p.owner_email || ''}</span><span class="tag mu">${roleName(p.role)}${p.hide_prices ? ', без цени' : ''}</span>` : null}
+    <span class="mu" style="font-size:12.5px">${p.updated_at ? 'Променен ' + new Date(p.updated_at).toLocaleDateString('bg-BG', { day: 'numeric', month: 'short' }) : ''}</span>
+  </button>`;
+  return html`<div class="projs">
+    <div class="projs-top"><div class="brand grow"><span class="brand-mark">${I.logo()}</span>Планер за ремонти</div>
+      <button class="btn ghost icon" onClick=${toggleTheme} aria-label="Светла или тъмна тема">${I.moon()}</button>
+      ${B.cloud ? html`<span class="mu" style="font-size:13px">${user.email}</span><button class="btn ghost sm" onClick=${() => B.signOut()}>${I.out()} Изход</button>` : null}
+    </div>
+    <h1>Твоите проекти</h1>
+    <span class="mu">Всеки проект е отделно жилище или ремонт. Виждаш го само ти, докато не го споделиш.</span>
+    ${!B.cloud ? html`<div class="local-note" style="margin-top:14px">Облакът още не е свързан, затова проектите се пазят само в този браузър.</div>` : null}
+    ${list == null ? html`<p class="mu">Зареждане…</p>` : html`<div class="projs-grid">
+      <button class="pcard new" onClick=${() => setNewOpen(true)}>${I.plus()} Нов проект</button>
+      ${mine.map(card)}</div>
+      ${shared.length ? html`<h2 class="section-h">Споделени с мен</h2><div class="projs-grid">${shared.map(card)}</div>` : null}`}
+    ${newOpen ? html`<${Modal} title="Нов проект" onClose=${() => setNewOpen(false)} footer=${html`<button class="btn" onClick=${() => setNewOpen(false)}>Отказ</button><button class="btn pri" onClick=${create}>Създай</button>`}>
+      <label class="fld"><span>Име</span><${TextIn} value=${name} onChange=${setName} placeholder="напр. Апартамент Лозенец" autofocus onKeyDown=${(e) => e.key === 'Enter' && create()}/></label>
+      <div class="chips"><button class=${'chip' + (!blank ? ' on' : '')} onClick=${() => setBlank(false)}>С примерни стаи и мебели</button><button class=${'chip' + (blank ? ' on' : '')} onClick=${() => setBlank(true)}>Празен</button></div>
+      <span class="mu" style="font-size:12.5px">После можеш да качиш схема на имота и стаите ще се създадат от нея.</span>
+    <//>` : null}
+  </div>`;
+}
+
+function Join({ token, user }) {
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!user) return;
+    B.acceptShare(token).then((pid) => { try { sessionStorage.removeItem('rp.join'); } catch {} go('#/p/' + pid); }).catch((e) => setErr(e.message));
+  }, [user, token]);
+  return html`<div class="auth-form" style="min-height:100vh"><div style="display:grid;gap:12px;max-width:360px">
+    ${err ? html`<div class="err">${err}</div><button class="btn" onClick=${() => go('#/')}>Към моите проекти</button>` : html`<p class="mu">Отварям споделения проект…</p>`}</div></div>`;
+}
+
+function App() {
+  const hash = useHash();
+  const [user, setUser] = useState(undefined);
+  useEffect(() => { B.getUser().then(setUser); B.onAuth((u) => setUser(u || null)); }, []);
+  // запомни линк за присъединяване, докато човекът влезе
+  const jm = hash.match(/^#\/join\/([\w-]+)/);
+  if (jm) { try { sessionStorage.setItem('rp.join', jm[1]); } catch {} }
+  let pendingJoin = null; try { pendingJoin = sessionStorage.getItem('rp.join'); } catch {}
+
+  let view;
+  if (user === undefined) view = html`<div class="boot">Зареждане…</div>`;
+  else if (hash.startsWith('#/new-password') && user) view = html`<${NewPassword}/>`;
+  else if (!user) view = html`<${Auth} joining=${!!pendingJoin}/>`;
+  else if (jm || pendingJoin) view = html`<${Join} token=${jm ? jm[1] : pendingJoin} user=${user}/>`;
+  else {
+    const pm = hash.match(/^#\/p\/([\w-]+)/);
+    view = pm ? html`<${Workspace} key=${pm[1]} pid=${pm[1]} user=${user}/>` : html`<${Projects} user=${user}/>`;
+  }
+  return html`${view}<${Toast}/>`;
+}
+
+render(html`<${App}/>`, document.getElementById('app'));

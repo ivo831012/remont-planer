@@ -1,0 +1,219 @@
+// Модел на данните и всички изчисления (бюджет, свободно място, срокове, сигнали).
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export const CATS = [
+  { id: 'furniture', name: 'Мебели', color: '#2C6A4D' },
+  { id: 'appliance', name: 'Уреди', color: '#8FC1A5' },
+  { id: 'material', name: 'Материали', color: '#C9A15B' },
+  { id: 'work', name: 'Труд', color: '#8A7FB0' },
+  { id: 'other', name: 'Други', color: '#B8C2BA' },
+];
+export const catName = (id) => (CATS.find((c) => c.id === id) || CATS[4]).name;
+export const catColor = (id) => (CATS.find((c) => c.id === id) || CATS[4]).color;
+
+export const STATUSES = [
+  { id: 'idea', name: 'Идея', cls: 'mu' },
+  { id: 'toorder', name: 'За поръчка', cls: 'wa' },
+  { id: 'ordered', name: 'Поръчано', cls: 'ok' },
+  { id: 'delivered', name: 'Доставено', cls: 'ok' },
+];
+export const statusOf = (id) => STATUSES.find((s) => s.id === id) || STATUSES[1];
+
+export const UNITS = ['бр', 'м²', 'м', 'л', 'кг', 'пакет', 'час'];
+
+// Бързи шаблони с типични размери (см)
+export const PRESETS = [
+  { name: 'Диван', cat: 'furniture', w: 220, d: 95, h: 85 },
+  { name: 'Ъглов диван', cat: 'furniture', w: 280, d: 170, h: 85 },
+  { name: 'Фотьойл', cat: 'furniture', w: 80, d: 85, h: 85 },
+  { name: 'Холна маса', cat: 'furniture', w: 110, d: 60, h: 45 },
+  { name: 'Трапезна маса', cat: 'furniture', w: 160, d: 90, h: 75 },
+  { name: 'Стол', cat: 'furniture', w: 45, d: 50, h: 90 },
+  { name: 'ТВ шкаф', cat: 'furniture', w: 180, d: 40, h: 50 },
+  { name: 'Легло 160', cat: 'furniture', w: 170, d: 210, h: 100 },
+  { name: 'Легло 90', cat: 'furniture', w: 100, d: 210, h: 90 },
+  { name: 'Гардероб', cat: 'furniture', w: 200, d: 60, h: 230 },
+  { name: 'Нощно шкафче', cat: 'furniture', w: 45, d: 40, h: 50 },
+  { name: 'Бюро', cat: 'furniture', w: 120, d: 60, h: 75 },
+  { name: 'Библиотека', cat: 'furniture', w: 80, d: 35, h: 200 },
+  { name: 'Кухненски шкафове', cat: 'furniture', w: 300, d: 60, h: 90 },
+  { name: 'Хладилник', cat: 'appliance', w: 60, d: 65, h: 185, watts: 40, hours: 24 },
+  { name: 'Пералня', cat: 'appliance', w: 60, d: 60, h: 85, watts: 500, hours: 0.7 },
+  { name: 'Съдомиялна', cat: 'appliance', w: 60, d: 60, h: 85, watts: 1200, hours: 0.6 },
+  { name: 'Фурна', cat: 'appliance', w: 60, d: 60, h: 60, watts: 2000, hours: 0.4 },
+  { name: 'Климатик', cat: 'appliance', w: 90, d: 25, h: 30, watts: 900, hours: 5 },
+  { name: 'Бойлер', cat: 'appliance', w: 50, d: 50, h: 90, watts: 2000, hours: 2 },
+  { name: 'Телевизор', cat: 'appliance', w: 145, d: 10, h: 85, watts: 110, hours: 4 },
+  { name: 'Вана', cat: 'furniture', w: 170, d: 75, h: 55 },
+  { name: 'Душ кабина', cat: 'furniture', w: 90, d: 90, h: 200 },
+  { name: 'Мивка', cat: 'furniture', w: 60, d: 45, h: 85 },
+  { name: 'Тоалетна', cat: 'furniture', w: 40, d: 65, h: 80 },
+];
+
+export function newRoom(name = 'Нова стая', w = 400, d = 350) {
+  return { id: uid(), name, w, d, h: 260, doors: [{ id: uid(), wall: 's', off: Math.max(10, w - 100), width: 90, hinge: 'r' }], windows: [{ id: uid(), wall: 'n', off: Math.round(w / 2 - 70), width: 140 }], photos: [] };
+}
+
+export function newItem(p = {}) {
+  return {
+    id: uid(), roomId: null, cat: 'furniture', name: 'Нова позиция', store: '', url: '', img: '',
+    price: 0, qty: 1, unit: 'бр', qtyAuto: '', days: 7, orderedAt: '', status: 'toorder',
+    placed: false, x: 20, y: 20, w: 100, d: 60, h: 80, rot: 0, watts: 0, hours: 0,
+    variants: [], vi: 0, priceHistory: [], watch: true, note: '', bought: false, ...p,
+  };
+}
+
+export function newProject(name = 'Моят ремонт') {
+  const hol = newRoom('Хол', 520, 400);
+  const kitchen = newRoom('Кухня', 350, 320);
+  const bed = newRoom('Спалня', 400, 365);
+  const bath = newRoom('Баня', 230, 220);
+  const today = new Date().toISOString().slice(0, 10);
+  const items = [
+    newItem({ roomId: hol.id, name: 'Ъглов диван', store: 'IKEA', price: 1290, w: 280, d: 170, h: 85, days: 35, placed: true, x: 160, y: 220 }),
+    newItem({ roomId: hol.id, name: 'Холна маса', store: 'IKEA', price: 129, w: 110, d: 60, h: 45, days: 5, placed: true, x: 220, y: 130, status: 'ordered', orderedAt: today }),
+    newItem({ roomId: hol.id, name: 'ТВ шкаф', store: 'Jysk', price: 219, w: 180, d: 40, h: 50, days: 7, placed: true, x: 170, y: 5 }),
+    newItem({ roomId: hol.id, cat: 'appliance', name: 'Телевизор 65"', store: 'Технополис', price: 899, w: 145, d: 10, h: 85, days: 2, placed: false, watts: 110, hours: 4 }),
+    newItem({ roomId: hol.id, cat: 'material', name: 'Ламинат', store: 'Praktiker', price: 13, unit: 'м²', qtyAuto: 'floor', days: 3, placed: false }),
+  ];
+  return {
+    v: 1, name, budget: 6000, currency: '€', kwhPrice: 0.15,
+    rooms: [hol, kitchen, bed, bath], items, contractors: [], createdAt: today,
+  };
+}
+
+// ---------- Ефективни стойности (с варианти) ----------
+export const VFIELDS = ['name', 'price', 'w', 'd', 'h', 'days', 'url', 'store', 'img'];
+export function eff(it) {
+  if (it.variants && it.variants.length) {
+    const v = it.variants[Math.min(it.vi || 0, it.variants.length - 1)];
+    return { ...it, ...v, name: v.name || it.name };
+  }
+  return it;
+}
+
+export function roomArea(r) { return (r.w * r.d) / 10000; }
+export function wallArea(r) {
+  const per = 2 * (r.w + r.d) / 100;
+  const holes = (r.doors || []).reduce((s, d) => s + d.width * 205, 0) + (r.windows || []).reduce((s, w) => s + w.width * 140, 0);
+  return Math.max(0, per * (r.h || 260) / 100 - holes / 10000);
+}
+
+export function effQty(it, doc) {
+  if (it.qtyAuto) {
+    const r = doc.rooms.find((x) => x.id === it.roomId);
+    if (r) {
+      const base = it.qtyAuto === 'walls' ? wallArea(r) : roomArea(r);
+      return Math.ceil(base * 1.1 * 10) / 10; // +10% фира
+    }
+  }
+  return Number(it.qty) || 0;
+}
+
+export const itemTotal = (it, doc) => (Number(eff(it).price) || 0) * effQty(it, doc);
+
+// Размер на мебелта, както е завъртяна
+export function footprint(it) {
+  const e = eff(it);
+  return it.rot % 180 ? { w: Number(e.d) || 0, d: Number(e.w) || 0 } : { w: Number(e.w) || 0, d: Number(e.d) || 0 };
+}
+
+export function addDays(dateStr, days) {
+  const d = dateStr ? new Date(dateStr + 'T12:00:00') : new Date();
+  d.setDate(d.getDate() + (Number(days) || 0));
+  return d;
+}
+export const todayStr = () => new Date().toISOString().slice(0, 10);
+
+export function itemEta(it) {
+  if (it.status === 'delivered') return null;
+  const e = eff(it);
+  if (it.status === 'ordered' && it.orderedAt) return addDays(it.orderedAt, e.days);
+  return addDays(todayStr(), e.days);
+}
+
+const rectsOverlap = (a, b, pad = 0) => a.x < b.x + b.w - pad && a.x + a.w - pad > b.x && a.y < b.y + b.d - pad && a.y + a.d - pad > b.y;
+
+export function doorRect(r, dr) {
+  const W = dr.width;
+  switch (dr.wall) {
+    case 'n': return { x: dr.off, y: 0, w: W, d: W };
+    case 's': return { x: dr.off, y: r.d - W, w: W, d: W };
+    case 'w': return { x: 0, y: dr.off, w: W, d: W };
+    default: return { x: r.w - W, y: dr.off, w: W, d: W };
+  }
+}
+
+export function placedRect(it) { const f = footprint(it); return { x: Number(it.x) || 0, y: Number(it.y) || 0, w: f.w, d: f.d }; }
+
+export function roomStats(doc, room) {
+  const placed = doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work');
+  const used = placed.reduce((s, i) => { const f = footprint(i); return s + f.w * f.d; }, 0) / 10000;
+  const area = roomArea(room);
+  return { area, used, free: Math.max(0, area - used), freePct: area ? Math.max(0, 1 - used / area) : 0 };
+}
+
+export function computeAll(doc) {
+  const byCat = {};
+  let items = 0;
+  for (const it of doc.items) {
+    const t = itemTotal(it, doc);
+    items += t;
+    byCat[it.cat] = (byCat[it.cat] || 0) + t;
+  }
+  let work = 0, paid = 0;
+  for (const c of doc.contractors || []) {
+    work += Number(c.price) || 0;
+    paid += (c.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  }
+  if (work) byCat.work = (byCat.work || 0) + work;
+  const total = items + work;
+
+  // Срок: най-късната доставка
+  let ready = null, readyItem = null;
+  for (const it of doc.items) {
+    const eta = itemEta(it);
+    if (eta && (!ready || eta > ready)) { ready = eta; readyItem = it; }
+  }
+  for (const c of doc.contractors || []) {
+    if (c.end) { const d = new Date(c.end + 'T12:00:00'); if (!ready || d > ready) { ready = d; readyItem = { name: c.name, contractor: true }; } }
+  }
+
+  const area = doc.rooms.reduce((s, r) => s + roomArea(r), 0);
+  const signals = [];
+  if (doc.budget && total > doc.budget) signals.push({ kind: 'bad', text: `Над бюджета с ${money(total - doc.budget, doc)}` });
+  for (const r of doc.rooms) {
+    const placed = doc.items.filter((i) => i.roomId === r.id && i.placed);
+    for (let a = 0; a < placed.length; a++) {
+      const A = placedRect(placed[a]);
+      if (A.x < -1 || A.y < -1 || A.x + A.w > r.w + 1 || A.y + A.d > r.d + 1) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} излиза извън стаята (${r.name})` });
+      for (let b = a + 1; b < placed.length; b++) {
+        if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
+      }
+      for (const dr of r.doors || []) {
+        if (rectsOverlap(A, doorRect(r, dr), 2)) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
+      }
+    }
+  }
+  for (const it of doc.items) {
+    const h = it.priceHistory || [];
+    if (h.length >= 2 && h[h.length - 1].p < h[h.length - 2].p) signals.push({ kind: 'ok', item: it.id, text: `${eff(it).name} поевтиня с ${money(h[h.length - 2].p - h[h.length - 1].p, doc)}` });
+  }
+  return { total, items, work, paid, byCat, ready, readyItem, area, signals };
+}
+
+// ---------- Форматиране ----------
+const nf0 = new Intl.NumberFormat('bg-BG', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('bg-BG', { maximumFractionDigits: 2 });
+export function money(v, doc) {
+  const c = (doc && doc.currency) || '€';
+  const n = Math.abs(v) >= 100 ? nf0.format(Math.round(v)) : nf2.format(v);
+  return `${n} ${c}`;
+}
+export const num = (v, d = 1) => new Intl.NumberFormat('bg-BG', { maximumFractionDigits: d }).format(v);
+const DOW = ['нд', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
+export const fDate = (d) => (d ? `${d.getDate()} ${MON[d.getMonth()]}` : '—');
+export const fDateLong = (d) => (d ? `${DOW[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}` : '—');
+export const daysFromNow = (d) => (d ? Math.ceil((d - new Date()) / 86400000) : 0);

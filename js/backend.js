@@ -1,0 +1,156 @@
+// Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { uid } from './model.js';
+
+export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
+export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
+
+// ---------- Локален режим ----------
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+function errMsg(e) {
+  const m = (e && (e.message || e.error_description || e.msg)) || String(e);
+  if (/Invalid login credentials/i.test(m)) return 'Грешен имейл или парола.';
+  if (/already registered|already exists/i.test(m)) return 'Има акаунт с този имейл. Влез с паролата си.';
+  if (/Password should be at least/i.test(m)) return 'Паролата трябва да е поне 6 знака.';
+  if (/Email not confirmed/i.test(m)) return 'Потвърди имейла си от писмото, което получи.';
+  if (/rate limit/i.test(m)) return 'Твърде много опити. Опитай пак след малко.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'Няма връзка с интернет.';
+  return m;
+}
+const chk = ({ data, error }) => { if (error) throw new Error(errMsg(error)); return data; };
+
+// ---------- Акаунт ----------
+export async function getUser() {
+  if (!cloud) return { id: 'local', email: '', local: true };
+  const { data } = await sb.auth.getSession();
+  return data.session ? data.session.user : null;
+}
+export function onAuth(cb) { if (cloud) sb.auth.onAuthStateChange((_e, s) => cb(s ? s.user : null)); }
+export async function signIn(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); }
+export async function signUp(email, password, name) {
+  const d = chk(await sb.auth.signUp({ email, password, options: { data: { name }, emailRedirectTo: location.origin + location.pathname } }));
+  return !d.session; // true = трябва потвърждение по имейл
+}
+export async function resetPassword(email) { chk(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '#/new-password' })); }
+export async function setPassword(password) { chk(await sb.auth.updateUser({ password })); }
+export async function signOut() { if (cloud) await sb.auth.signOut(); }
+
+// ---------- Проекти ----------
+export async function listProjects() {
+  if (!cloud) return LS.get('rp.list', []).map((p) => ({ ...p, role: 'owner' }));
+  return chk(await sb.rpc('list_my_projects'));
+}
+
+export async function createProject(doc) {
+  if (!cloud) {
+    const id = uid();
+    const list = LS.get('rp.list', []);
+    list.unshift({ id, name: doc.name, updated_at: new Date().toISOString() });
+    LS.set('rp.list', list); LS.set('rp.p.' + id, doc);
+    return id;
+  }
+  const d = chk(await sb.from('projects').insert({ name: doc.name, data: doc }).select('id').single());
+  return d.id;
+}
+
+export async function loadProject(id, hidePrices) {
+  if (!cloud) { const doc = LS.get('rp.p.' + id, null); if (!doc) throw new Error('Проектът не е намерен.'); return { doc, updated_at: null }; }
+  if (hidePrices) { const d = chk(await sb.rpc('get_project_view', { pid: id })); return { doc: d, updated_at: null }; }
+  const d = chk(await sb.from('projects').select('data,updated_at').eq('id', id).single());
+  return { doc: d.data, updated_at: d.updated_at };
+}
+
+export async function saveProject(id, doc) {
+  if (!cloud) {
+    if (!LS.set('rp.p.' + id, doc)) throw new Error('Няма място в браузъра (снимките заемат много). Свържи акаунт в облака.');
+    const list = LS.get('rp.list', []); const e = list.find((p) => p.id === id);
+    if (e) { e.name = doc.name; e.updated_at = new Date().toISOString(); LS.set('rp.list', list); }
+    return null;
+  }
+  const d = chk(await sb.from('projects').update({ name: doc.name, data: doc }).eq('id', id).select('updated_at').single());
+  return d.updated_at;
+}
+
+export async function deleteProject(id) {
+  if (!cloud) { LS.set('rp.list', LS.get('rp.list', []).filter((p) => p.id !== id)); LS.del('rp.p.' + id); return; }
+  chk(await sb.from('projects').delete().eq('id', id));
+}
+export async function leaveProject(id) { chk(await sb.rpc('leave_project', { pid: id })); }
+
+export function subscribeProject(id, onChange) {
+  if (!cloud) return () => {};
+  const ch = sb.channel('p-' + id)
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'projects', filter: 'id=eq.' + id }, (p) => onChange(p.new))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'comments', filter: 'project_id=eq.' + id }, () => onChange(null, 'comments'))
+    .subscribe();
+  return () => sb.removeChannel(ch);
+}
+
+// ---------- Споделяне ----------
+export async function createLink(pid, role, hide_prices) {
+  return chk(await sb.from('share_links').insert({ project_id: pid, role, hide_prices }).select('token').single()).token;
+}
+export async function listLinks(pid) { return chk(await sb.from('share_links').select('*').eq('project_id', pid).eq('revoked', false).order('created_at')); }
+export async function revokeLink(token) { chk(await sb.from('share_links').update({ revoked: true }).eq('token', token)); }
+export async function listMembers(pid) { return chk(await sb.from('project_members').select('*').eq('project_id', pid).order('joined_at')); }
+export async function updateMember(pid, user_id, patch) { chk(await sb.from('project_members').update(patch).eq('project_id', pid).eq('user_id', user_id)); }
+export async function removeMember(pid, user_id) { chk(await sb.from('project_members').delete().eq('project_id', pid).eq('user_id', user_id)); }
+export async function acceptShare(token) { return chk(await sb.rpc('accept_share', { tok: token })); }
+
+// ---------- Коментари ----------
+export async function listComments(pid) {
+  if (!cloud) return LS.get('rp.c.' + pid, []);
+  return chk(await sb.from('comments').select('*').eq('project_id', pid).order('created_at'));
+}
+export async function addComment(pid, item_id, body, author_name) {
+  if (!cloud) { const l = LS.get('rp.c.' + pid, []); l.push({ id: uid(), item_id, body, author_name: 'Аз', created_at: new Date().toISOString(), mine: true }); LS.set('rp.c.' + pid, l); return; }
+  chk(await sb.from('comments').insert({ project_id: pid, item_id, body, author_name }));
+}
+export async function deleteComment(pid, id) {
+  if (!cloud) { LS.set('rp.c.' + pid, LS.get('rp.c.' + pid, []).filter((c) => c.id !== id)); return; }
+  chk(await sb.from('comments').delete().eq('id', id));
+}
+
+// ---------- Снимки ----------
+export async function resizeImage(file, max = 1600, q = 0.82) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((res) => c.toBlob(res, 'image/jpeg', q));
+  } finally { URL.revokeObjectURL(url); }
+}
+const blobToDataUrl = (b) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+
+export async function uploadPhoto(pid, file) {
+  const blob = await resizeImage(file, cloud ? 1600 : 900, cloud ? 0.82 : 0.7);
+  if (!cloud) return { src: await blobToDataUrl(blob) };
+  const path = `${pid}/${uid()}.jpg`;
+  chk(await sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' }));
+  return { path };
+}
+const urlCache = {};
+export async function photoUrl(ph) {
+  if (ph.src) return ph.src;
+  if (urlCache[ph.path] && urlCache[ph.path].exp > Date.now()) return urlCache[ph.path].url;
+  const d = chk(await sb.storage.from('photos').createSignedUrl(ph.path, 3600));
+  urlCache[ph.path] = { url: d.signedUrl, exp: Date.now() + 3000e3 };
+  return d.signedUrl;
+}
+export async function deletePhoto(ph) { if (cloud && ph.path) await sb.storage.from('photos').remove([ph.path]); }
+
+// ---------- Данни от линк към магазин ----------
+export async function fetchProduct(url) {
+  if (!cloud) throw new Error('Взимането на данни от линк работи след свързване на облака.');
+  const { data, error } = await sb.functions.invoke('fetch-product', { body: { url } });
+  if (error) throw new Error('Не успях да прочета страницата. Въведи цената ръчно.');
+  if (data && data.error) throw new Error(data.error);
+  return data; // { name, price, currency, image, store }
+}
