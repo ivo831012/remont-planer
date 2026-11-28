@@ -1,20 +1,20 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282354';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611282354';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282354';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282354';
-import { CalcModal } from './matcalc.js?v=2611282354';
-import { AddRoomModal } from './addroom.js?v=2611282354';
-import { fitRooms } from './fitrooms.js?v=2611282354';
-import { layoutRooms } from './overview.js?v=2611282354';
-import { Plan2D } from './plan2d.js?v=2611282354';
-import { ImportModal } from './importplan.js?v=2611282354';
-import { KitchenModal } from './kitchen.js?v=2611282354';
-import { Overview } from './overview.js?v=2611282354';
-import { BudgetModal } from './budget.js?v=2611282354';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282354';
-import { go, toggleTheme, roleName } from './app.js?v=2611282354';
+import * as B from './backend.js?v=2611282356';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611282356';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611282356';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611282356';
+import { CalcModal } from './matcalc.js?v=2611282356';
+import { AddRoomModal } from './addroom.js?v=2611282356';
+import { fitRooms } from './fitrooms.js?v=2611282356';
+import { layoutRooms } from './overview.js?v=2611282356';
+import { Plan2D } from './plan2d.js?v=2611282356';
+import { ImportModal } from './importplan.js?v=2611282356';
+import { KitchenModal } from './kitchen.js?v=2611282356';
+import { Overview } from './overview.js?v=2611282356';
+import { BudgetModal } from './budget.js?v=2611282356';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611282356';
+import { go, toggleTheme, roleName } from './app.js?v=2611282356';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -26,6 +26,7 @@ export function Workspace({ pid, user }) {
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState('details');
   const [mode, setMode] = useState('2d');
+  const [all3d, setAll3d] = useState(false); // „Всички стаи“ в 3D (макет)
   const [shapeEdit, setShapeEdit] = useState(false);
   useEffect(() => { setShapeEdit(false); }, [roomId]);
   const [scope, setScope] = useState('room');
@@ -226,19 +227,21 @@ export function Workspace({ pid, user }) {
   const Stage = html`<section class="stage">
     <div class="stage-h">
       <div class="seg">${doc.rooms.length > 1 ? html`<button class=${mode === 'all' ? 'on' : ''} onClick=${() => setMode('all')} title="Целият имот">${I.plan()} Всички стаи</button>` : null}<button class=${mode === '2d' ? 'on' : ''} onClick=${() => setMode('2d')}>2D план</button><button class=${mode === '3d' ? 'on' : ''} onClick=${() => setMode('3d')}>${I.cube()} 3D</button></div>
-      ${canEdit && mode === 'all' ? html`<button class="btn sm" onClick=${addRoom}>${I.plus()} Нова стая</button>` : null}
-      ${canEdit && mode === 'all' && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">✨ Изравни стаите</button>` : null}
+      ${mode === 'all' && doc.rooms.length > 1 ? html`<div class="seg sm"><button class=${!all3d ? 'on' : ''} onClick=${() => setAll3d(false)}>2D</button><button class=${all3d ? 'on' : ''} onClick=${() => setAll3d(true)}>${I.cube()} 3D</button></div>` : null}
+      ${canEdit && mode === 'all' && !all3d ? html`<button class="btn sm" onClick=${addRoom}>${I.plus()} Нова стая</button>` : null}
+      ${canEdit && mode === 'all' && !all3d && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">✨ Изравни стаите</button>` : null}
 
       <span class="grow"></span>
       ${mode === 'all' ? html`<span class="mu" style="font-size:12.5px">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()} · мрежа 10 см</span>` : null}
     </div>
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
+        : mode === 'all' && doc.rooms.length > 1 && all3d ? html`<${View3D} key="all3d" doc=${doc} room=${room} all=${true} onPick=${(id) => { setRoomId(id); setSelId(null); setMode('3d'); }}/>`
         : mode === 'all' && doc.rooms.length > 1 ? html`<${Overview} doc=${doc} currentId=${room.id} onOpen=${openRoom} onMove=${moveRooms} readOnly=${!canEdit}/>`
         : mode !== '3d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${selectFromPlan} onDetails=${() => setSheet(true)} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged} onRotate=${rotate} onWall=${toWall} onDelete=${removeItem}
           onOpenRoom=${(id) => { setRoomId(id); setSelId(null); }} onMoveRooms=${moveRooms} shapeEdit=${shapeEdit} onShapeEdit=${setShapeEdit} onShape=${shapeMut}/>`
-        : html`<${View3D} doc=${doc} room=${room}/>`}
-      ${mode === 'all' && doc.rooms.length > 1 ? html`<div class="hint desk-only">Натисни стая, за да я отвориш.${canEdit ? ' Влачи я, за да я наместиш до съседните.' : ''}</div>` : null}
+        : html`<${View3D} key="one" doc=${doc} room=${room}/>`}
+      ${mode === 'all' && doc.rooms.length > 1 && !all3d ? html`<div class="hint desk-only">Натисни стая, за да я отвориш.${canEdit ? ' Влачи я, за да я наместиш до съседните.' : ''}</div>` : null}
       ${room && mode === '2d' && !shapeEdit && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
     </div>
     ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => firstSignal.item && select(firstSignal.item)}>${I.info()} ${firstSignal.text}${roomSignals.length > 1 ? ` (и още ${roomSignals.length - 1})` : ''}</div>` : null}
@@ -337,12 +340,13 @@ function useNarrow() {
   return n;
 }
 
-function View3D({ doc, room }) {
+function View3D({ doc, room, all, onPick }) {
+  const pickRef = useRef(onPick); pickRef.current = onPick;
   const ref = useRef(null), inst = useRef(null), lastRoom = useRef(null);
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611282354').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611282356').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
@@ -360,7 +364,7 @@ function View3D({ doc, room }) {
   return html`<div class="view3d" ref=${ref}></div>
     <button class=${'btn walkb noprint' + (walk ? ' pri' : '')} onClick=${() => setWalk(!walk)}>${walk ? 'Изход от разходката' : '🚶 Разходка'}</button>
     <button class="btn sm q3d noprint" title="Високо: меки сенки и засенчване в ъглите. Бързо: за по-слаби телефони." onClick=${() => { const n = q === 'hi' ? 'lo' : 'hi'; setQ(n); inst.current && inst.current.setQuality && inst.current.setQuality(n); }}>${q === 'hi' ? '✨ Качество: високо' : '⚡ Качество: бързо'}</button>
-    <div class=${'hint' + (walk ? ' desk-only' : '')}>${walk ? 'Ходи с W A S D или стрелките, гледай с влачене. На телефон: джойстик долу вляво.' : 'Върти с мишка или пръст. Колелцето или два пръста приближават.'}</div>
+    <div class=${'hint' + (walk ? ' desk-only' : '')}>${walk ? 'Ходи с W A S D или стрелките, гледай с влачене. На телефон: джойстик долу вляво.' : (all ? 'Натисни стая, за да влезеш в нея. ' : '') + 'Върти с мишка или пръст. Колелцето или два пръста приближават.'}</div>
     ${walk ? html`<div class="joy noprint" ref=${joyRef} onPointerDown=${(e) => { joyP.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove=${joyMove} onPointerUp=${joyEnd} onPointerCancel=${joyEnd}>
       <i style=${`transform:translate(${knob[0] * 34}px,${knob[1] * 34}px)`}></i></div>` : null}`;
 }

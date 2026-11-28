@@ -6,15 +6,16 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282354';
-import { foreignOps } from './fitrooms.js?v=2611282354';
-import { layoutRooms } from './overview.js?v=2611282354';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282354';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282356';
+import { foreignOps } from './fitrooms.js?v=2611282356';
+import { layoutRooms } from './overview.js?v=2611282356';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282356';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
 
-export function mount3D(el, doc, room) {
+export function mount3D(el, doc, room, opts = {}) {
+  const all = !!opts.all; // целият имот като макет
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
   let hq = quality3D() === 'hi';
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -56,18 +57,28 @@ export function mount3D(el, doc, room) {
   };
   if (hq) { try { makeComposer(); } catch (e) { console.warn(e); composer = null; } }
   const group = new THREE.Group(); scene.add(group);
+  const labels = new THREE.Scene(); // надписите се рисуват отделно, върху всичко
   const T = 14;
 
   let lamps = 0;
   let gen = 0, walk = false, cur = { doc, room }, rooms = []; // rooms: [{r, ox, oy}] за разходката
   const build = (doc, room) => {
-    group.clear(); lamps = 0; const my = ++gen; cur = { doc, room };
-    if (walk) {
+    group.clear(); labels.clear(); lamps = 0; const my = ++gen; cur = { doc, room };
+    if (walk || all) {
       const pos = layoutRooms(doc.rooms);
       rooms = doc.rooms.map((r) => ({ r, ox: pos[r.id].x, oy: pos[r.id].y }));
-      for (const x of rooms) { const g = new THREE.Group(); g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
+      for (const x of rooms) { const g = new THREE.Group(); g.userData.sub = true; g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
       const xs = rooms.flatMap((x) => [x.ox, x.ox + x.r.w]), zs = rooms.flatMap((x) => [x.oy, x.oy + x.r.d]);
       aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...doc.rooms.map((r) => Number(r.h) || 260)), sunDir(room));
+      if (all && !walk) {
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), R = Math.max(x1 - x0, z1 - z0);
+        controls.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+        if (!build.done) { camera.position.set((x0 + x1) / 2 + R * 0.25, R * 1.15, z1 + R * 0.55); build.done = true; }
+        controls.update();
+        // имената на стаите над пода
+        for (const x of rooms) { const sp = label(x.r.name); const P = roomPoly(x.r); let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; }
+          sp.position.set(x.ox + cx / P.length, 30, x.oy + cz / P.length); sp.scale.multiplyScalar(Math.max(0.6, R / 900)); labels.add(sp); }
+      }
     } else {
       rooms = [{ r: room, ox: 0, oy: 0 }];
       buildRoom(doc, room, group, my, extraOf(doc, room));
@@ -104,7 +115,7 @@ export function mount3D(el, doc, room) {
     const poly = roomPoly(room);
     const shape = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, -y)));
     const floor = new THREE.Mesh(new THREE.ShapeGeometry(shape), floorMat);
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; group.add(floor);
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.room = room.id; group.add(floor);
     const wallMats = [];
     const wallBase = fin.walls ? fin.walls.color : (dark ? 0x5b635d : 0xf4f2ee);
     const wallMatFor = (w, hh, c = wallBase) => {
@@ -251,8 +262,8 @@ export function mount3D(el, doc, room) {
   const resize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); if (composer) composer.setSize(w, h); camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); };
   const ro = new ResizeObserver(resize); ro.observe(el); resize();
   // стените между камерата и стаята се скриват, за да се вижда вътре (не и при разходка)
-  const cut = () => { const c = camera.position; for (const o of group.children) { const wo = o.userData.wo; if (!wo) continue;
-    const n = o.userData.wn; o.visible = walk || (c.x - wo[0]) * n[0] + (c.z - wo[1]) * n[1] > -8; } };
+  const cutOne = (o, c, ox, oz) => { const wo = o.userData.wo; if (!wo) return; const n = o.userData.wn; o.visible = walk || (c.x - wo[0] - ox) * n[0] + (c.z - wo[1] - oz) * n[1] > -8; };
+  const cut = () => { const c = camera.position; for (const o of group.children) { if (o.isGroup && o.userData.sub) { for (const q of o.children) cutOne(q, c, o.position.x, o.position.z); } else cutOne(o, c, 0, 0); } };
 
   // ---------- Разходка от първо лице ----------
   const keys = new Set(), joy = { x: 0, y: 0 };
@@ -274,7 +285,17 @@ export function mount3D(el, doc, room) {
   const pd = (e) => { if (!walk) return; look = { x: e.clientX, y: e.clientY, id: e.pointerId }; cv.setPointerCapture(e.pointerId); };
   const pm = (e) => { if (!walk || !look || e.pointerId !== look.id) return; yaw -= (e.clientX - look.x) * 0.005; pitch = Math.max(-1.2, Math.min(1.2, pitch - (e.clientY - look.y) * 0.005)); look.x = e.clientX; look.y = e.clientY; };
   const pu = () => { look = null; };
-  cv.addEventListener('pointerdown', pd); cv.addEventListener('pointermove', pm); cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', pu);
+  // клик на стая в макета: отваря я
+  let down = null;
+  const ray = new THREE.Raycaster();
+  const pickDown = (e) => { down = { x: e.clientX, y: e.clientY }; };
+  const pickUp = (e) => {
+    if (!all || walk || !opts.onPick || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+    const r = cv.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    const hits = ray.intersectObjects(group.children, true).filter((h) => h.object.visible);
+    for (const h of hits) { let o = h.object; if (o.userData.room) { opts.onPick(o.userData.room); return; } if (o.parent && o.parent.userData.sub && o.userData.wo) continue; }
+  };
+  cv.addEventListener('pointerdown', pd); cv.addEventListener('pointerdown', pickDown); cv.addEventListener('pointerup', pickUp); cv.addEventListener('pointermove', pm); cv.addEventListener('pointerup', pu); cv.addEventListener('pointercancel', pu);
   const step = (dt) => {
     let f = 0, s = 0;
     if (keys.has('w') || keys.has('ц') || keys.has('arrowup')) f += 1; if (keys.has('s') || keys.has('с') || keys.has('arrowdown')) f -= 1;
@@ -303,7 +324,9 @@ export function mount3D(el, doc, room) {
   let raf; const loop = () => {
     const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (walk) step(dt); else controls.update();
-    cut(); if (composer) composer.render(dt); else renderer.render(scene, camera); raf = requestAnimationFrame(loop);
+    cut(); if (composer) composer.render(dt); else renderer.render(scene, camera);
+    if (labels.children.length && !walk) { renderer.autoClear = false; renderer.render(labels, camera); renderer.autoClear = true; }
+    raf = requestAnimationFrame(loop);
   };
   loop();
   return {
@@ -351,6 +374,18 @@ function foreignDoors(me, all) {
     }
   }
   return out;
+}
+
+// надпис над стаята (за макета на целия имот)
+function label(text) {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d'), F = 44;
+  x.font = `800 ${F}px Manrope, system-ui, sans-serif`; const w = Math.ceil(x.measureText(text).width) + 40;
+  cv.width = w; cv.height = F + 28; x.font = `800 ${F}px Manrope, system-ui, sans-serif`;
+  x.fillStyle = 'rgba(255,255,255,0.88)'; x.beginPath(); x.roundRect(0, 0, w, cv.height, 18); x.fill();
+  x.fillStyle = '#1f2a24'; x.textBaseline = 'middle'; x.fillText(text, 20, cv.height / 2 + 2);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
+  sp.scale.set(w * 1.1, cv.height * 1.1, 1); sp.renderOrder = 10; return sp;
 }
 
 // лека неравност на мазилката (едва се вижда, но стената вече не е пластмасова)

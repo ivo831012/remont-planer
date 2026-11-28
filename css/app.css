@@ -151,6 +151,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .stage{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:0;min-width:0}
 .stage-h{display:flex;align-items:center;gap:8px;padding:10px 14px;flex-wrap:wrap}
 .seg{display:inline-flex;background:var(--sf2);border-radius:10px;padding:3px;gap:2px}
+.seg.sm button{padding:4px 9px;font-size:12.5px}
 .seg button{height:30px;padding:0 12px;border-radius:8px;border:0;background:none;font-weight:600;font-size:13px;color:var(--mu);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .seg button.on{background:var(--sf);color:var(--fg);box-shadow:var(--shadow)}
 .seg svg{width:15px;height:15px}

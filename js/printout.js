@@ -1,6 +1,6 @@
 // Отпечатване (или запис като PDF): списък за пазаруване и разгънат бюджет.
-import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611282354';
-import { budgetRows, groupRows } from './budget.js?v=2611282354';
+import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611282356';
+import { budgetRows, groupRows } from './budget.js?v=2611282356';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
