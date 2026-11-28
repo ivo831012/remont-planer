@@ -1,13 +1,13 @@
 // Готови 3D модели по вид мебел, построени в точните размери на продукта.
 // Всеки модел е с център в средата на основата: ширина по X, дълбочина по Z (предната страна е към +Z).
 import * as THREE from '../vendor/three.module.js';
-export { KINDS, guessKind } from './model.js?v=2611282129';
+export { KINDS, guessKind } from './model.js?v=2611282159';
 
 const DEF_COLOR = { sofa: '#7E8A86', corner: '#7E8A86', armchair: '#8C7F72', table: '#B08A63', desk: '#C9A97F', chair: '#9C7B57', bed: '#D9D2C5',
   wardrobe: '#E6E1D8', cabinet: '#D7CDBE', nightstand: '#C9A97F', shelf: '#C9A97F', tv: '#1E2124', fridge: '#E9ECEE', washer: '#F2F3F4',
   oven: '#3A3D40', bath: '#F4F5F6', shower: '#DDE7EC', sink: '#F4F5F6', toilet: '#F4F5F6', kitchen: '#E3DDD2', ac: '#F2F3F4', box: '#B8C2BA' };
 
-import { imageColor } from './imgcolor.js?v=2611282129';
+import { imageColor } from './imgcolor.js?v=2611282159';
 export { imageColor };
 
 const M = (color, rough = 0.75, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });

@@ -1,13 +1,13 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282129';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282129';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282129';
-import { parseDims, parsePrice } from './model.js?v=2611282129';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282129';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282129';
-import { roleName } from './app.js?v=2611282129';
-import { ShopSearch } from './shopsearch.js?v=2611282129';
+import * as B from './backend.js?v=2611282159';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282159';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282159';
+import { parseDims, parsePrice } from './model.js?v=2611282159';
+import { bookmarkletHref } from './bookmarklet.js?v=2611282159';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282159';
+import { roleName } from './app.js?v=2611282159';
+import { ShopSearch } from './shopsearch.js?v=2611282159';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];

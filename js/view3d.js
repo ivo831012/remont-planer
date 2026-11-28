@@ -1,9 +1,10 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282129';
-import { layoutRooms } from './overview.js?v=2611282129';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282129';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611282159';
+import { foreignOps } from './fitrooms.js?v=2611282159';
+import { layoutRooms } from './overview.js?v=2611282159';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611282159';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
@@ -31,12 +32,12 @@ export function mount3D(el, doc, room) {
     if (walk) {
       const pos = layoutRooms(doc.rooms);
       rooms = doc.rooms.map((r) => ({ r, ox: pos[r.id].x, oy: pos[r.id].y }));
-      for (const x of rooms) { const g = new THREE.Group(); g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, foreignDoors(x, rooms)); }
+      for (const x of rooms) { const g = new THREE.Group(); g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
       const xs = rooms.flatMap((x) => [x.ox, x.ox + x.r.w]), zs = rooms.flatMap((x) => [x.oy, x.oy + x.r.d]);
       aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...doc.rooms.map((r) => Number(r.h) || 260)));
     } else {
       rooms = [{ r: room, ox: 0, oy: 0 }];
-      buildRoom(doc, room, group, my, []);
+      buildRoom(doc, room, group, my, extraOf(doc, room));
       aim(0, room.w, 0, room.d, Number(room.h) || 260);
       controls.target.set(room.w / 2, 40, room.d / 2);
       const r = Math.max(room.w, room.d);
@@ -240,6 +241,10 @@ export function mount3D(el, doc, room) {
 }
 
 // В разходката: врата на съседна стая, която минава през тази стена, отваря и нея.
+// отворите на съседите в общите стени: изрязват се и в тази стая
+function extraOf(doc, room) {
+  return foreignOps(doc, room).map((f) => ({ key: f.wall, off: f.off, width: f.width, ...(f.kind === 'window' ? { lo: 90, hi: 230, glass: true } : { lo: 0, hi: f.open ? Number(f.h) || 210 : 205 }) }));
+}
 function foreignDoors(me, all) {
   const T = 14;
   const out = [];

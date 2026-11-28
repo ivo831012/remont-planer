@@ -1,8 +1,8 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf } from './model.js?v=2611282129';
-import { I } from './ui.js?v=2611282129';
+import { footprint, num, roomArea, roomPoly, wallOf } from './model.js?v=2611282159';
+import { I } from './ui.js?v=2611282159';
 
 const T = 14, GAP = 60, SNAP = 22;
 
@@ -107,16 +107,18 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
         onPointerDown=${(e) => onDownRoom(e, r)} role="button" aria-label=${'Отвори ' + r.name}>
       <polygon class="wall" points=${roomPoly(r).map((q) => q.join(',')).join(' ')} stroke-width=${2 * T} stroke-linejoin="miter" stroke-miterlimit="3"/>
       <polygon class="ovfloor" points=${roomPoly(r).map((q) => q.join(',')).join(' ')}/>
-      ${op}
       ${its.map((it) => { const f = footprint(it); return html`<rect class="ovfur" x=${it.x || 0} y=${it.y || 0} width=${f.w} height=${f.d} rx="4"/>`; })}
       <text class="ovname" x=${r.w / 2} y=${r.d / 2 - (big ? fs * 0.25 : -fs * 0.35)} font-size=${nfs}>${r.name}</text>
       ${big ? html`<text class="ovsz" x=${r.w / 2} y=${r.d / 2 + fs * 1.05} font-size=${fs * 0.9}>${sz}</text>` : null}
     </g>`;
   });
 
+  // вратите и прозорците отгоре, за да не ги закрие стената на съседната стая (общата стена)
+  const opsLayer = doc.rooms.map((r) => { const p = P(r); return html`<g pointer-events="none" transform=${`translate(${p.x},${p.y})`}>${(r.doors || []).map((d) => seg(r, d, 'door-gap'))}${(r.windows || []).map((w) => seg(r, w, 'win-l'))}</g>`; });
   return html`<svg class="plan ov" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMoveP} onPointerUp=${onUpP} onPointerCancel=${onUpP} role="img" aria-label="План на целия имот">
     ${rooms}
+    ${opsLayer}
   </svg>
   <div class="zoom noprint">
     <button class="btn icon" onClick=${() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Приближи">${I.zin()}</button>
