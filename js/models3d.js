@@ -1,13 +1,13 @@
 // Готови 3D модели по вид мебел, построени в точните размери на продукта.
 // Всеки модел е с център в средата на основата: ширина по X, дълбочина по Z (предната страна е към +Z).
 import * as THREE from '../vendor/three.module.js';
-export { KINDS, guessKind } from './model.js?v=2611281925';
+export { KINDS, guessKind } from './model.js?v=2611281931';
 
 const DEF_COLOR = { sofa: '#7E8A86', corner: '#7E8A86', armchair: '#8C7F72', table: '#B08A63', desk: '#C9A97F', chair: '#9C7B57', bed: '#D9D2C5',
   wardrobe: '#E6E1D8', cabinet: '#D7CDBE', nightstand: '#C9A97F', shelf: '#C9A97F', tv: '#1E2124', fridge: '#E9ECEE', washer: '#F2F3F4',
   oven: '#3A3D40', bath: '#F4F5F6', shower: '#DDE7EC', sink: '#F4F5F6', toilet: '#F4F5F6', kitchen: '#E3DDD2', ac: '#F2F3F4', box: '#B8C2BA' };
 
-import { imageColor } from './imgcolor.js?v=2611281925';
+import { imageColor } from './imgcolor.js?v=2611281931';
 export { imageColor };
 
 const M = (color, rough = 0.75, metal = 0) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
@@ -126,6 +126,30 @@ export function buildModel(kind, w, d, h, color) {
       B(0, h - 12, hd + 0.3, w - 4, 10, 0.6, M('#DADDE0'));
       C(0, h * 0.45, hd + 1, Math.min(w, h) * 0.3, 2, M('#9AA3AA', 0.3, 0.4), 'z');
       C(0, h * 0.45, hd + 2, Math.min(w, h) * 0.22, 1, glass, 'z');
+      break;
+    }
+    case 'upper': { // горни шкафове (окачени; височината над пода се задава отвън)
+      B(0, 0, 0, w, h, d, main);
+      const doors = Math.max(1, Math.round(w / 45)), dw = w / doors;
+      for (let i = 1; i < doors; i++) B(-hw + dw * i, 1, hd + 0.3, 0.8, h - 2, 0.6, dark);
+      for (let i = 0; i < doors; i++) B(-hw + dw * (i + 0.5), 4, hd + 1, Math.min(14, dw * 0.4), 1.5, 2, metal);
+      break;
+    }
+    case 'hob': { // котлони, вградени в плота
+      B(0, 0, 0, w, Math.max(1, h), d, black);
+      for (const [x, z] of [[-0.25, -0.22], [0.25, -0.22], [-0.25, 0.22], [0.25, 0.22]]) C(x * w, Math.max(1, h) + 0.1, z * d, Math.min(w, d) * 0.17, 0.3, M('#3a3d40', 0.3));
+      break;
+    }
+    case 'ksink': { // кухненска мивка с батерия
+      B(0, 0, 0, w, 2, d, metal);
+      B(-w * 0.18, 0.4, 2, w * 0.5, 2, d * 0.7, M('#5d6166', 0.2, 0.6));
+      C(w * 0.2, 2, -hd + 6, 1.6, 26, metal);
+      B(w * 0.2, 27, -hd + 12, 2, 2, 14, metal);
+      break;
+    }
+    case 'hood': { // абсорбатор
+      B(0, 0, 0, w, 8, d, M('#B8BCC0', 0.3, 0.6));
+      B(0, 8, -hd + 13, w * 0.4, h - 8, 24, M('#B8BCC0', 0.3, 0.6));
       break;
     }
     case 'oven': {

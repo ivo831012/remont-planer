@@ -1,9 +1,9 @@
 // 3D изглед на стаята (зарежда се само когато го отвориш).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611281925';
-import { layoutRooms } from './overview.js?v=2611281925';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611281925';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly } from './model.js?v=2611281931';
+import { layoutRooms } from './overview.js?v=2611281931';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611281931';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
@@ -94,7 +94,7 @@ export function mount3D(el, doc, room) {
     };
     for (const wl of roomWalls(room)) {
       const mine = (d) => wallOf(room, d.wall).key === wl.key;
-      const ops = [...(room.doors || []).filter(mine).map((d) => ({ ...d, lo: 0, hi: 205 })),
+      const ops = [...(room.doors || []).filter(mine).map((d) => ({ ...d, lo: 0, hi: d.open ? Number(d.h) || 210 : 205 })),
         ...(room.windows || []).filter(mine).map((d) => ({ ...d, lo: 90, hi: 230, glass: true })),
         ...extraOps.filter((o) => o.key === wl.key)].sort((a, b) => a.off - b.off);
       let t = -(wl.ext[0] ? T : 0);
@@ -133,7 +133,10 @@ export function mount3D(el, doc, room) {
       const kind = guessKind(it, e.name);
       // телевизорът стъпва върху мебелта под него (или е на стената), климатикът е горе на стената
       let base = 0;
-      if (kind === 'ac') base = Math.max(0, ceilAt(room, (Number(it.x) || 0) + f.w / 2, (Number(it.y) || 0) + f.d / 2) - h - 15);
+      if (kind === 'upper') base = Number(it.z) || 145;
+      else if (kind === 'hood') base = Number(it.z) || 150;
+      else if (kind === 'hob' || kind === 'ksink') { const A = rectOf(it), under = placed.filter((o) => o !== it && !isMounted(o) && hit(A, rectOf(o))); base = under.length ? Math.max(...under.map((o) => Number(eff(o).h) || 90)) : 90; }
+      else if (kind === 'ac') base = Math.max(0, ceilAt(room, (Number(it.x) || 0) + f.w / 2, (Number(it.y) || 0) + f.d / 2) - h - 15);
       else if (kind === 'tv') { const A = rectOf(it), under = placed.filter((o) => o !== it && !isMounted(o) && hit(A, rectOf(o))); base = under.length ? Math.max(...under.map((o) => Number(eff(o).h) || 60)) : 100; }
       const place = (color) => {
         const m = buildModel(kind, w0, d0, h, color);
@@ -240,7 +243,7 @@ function foreignDoors(me, all) {
         const s = (p) => (p[0] - mw.o[0]) * mw.n[0] + (p[1] - mw.o[1]) * mw.n[1], t = (p) => (p[0] - mw.o[0]) * mw.a[0] + (p[1] - mw.o[1]) * mw.a[1];
         if (Math.abs(s(A) + T) < 8 && Math.abs(s(B) + T) < 8) {
           const ta = Math.min(t(A), t(B)), tb = Math.max(t(A), t(B));
-          if (tb > 0 && ta < mw.len) out.push({ key: mw.key, off: Math.max(0, ta), width: Math.min(mw.len, tb) - Math.max(0, ta), lo: 0, hi: 205 });
+          if (tb > 0 && ta < mw.len) out.push({ key: mw.key, off: Math.max(0, ta), width: Math.min(mw.len, tb) - Math.max(0, ta), lo: 0, hi: d.open ? Number(d.h) || 210 : 205 });
         }
       }
     }

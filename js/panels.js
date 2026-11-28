@@ -1,12 +1,12 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281925';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281925';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281925';
-import { parseDims, parsePrice } from './model.js?v=2611281925';
-import { bookmarkletHref } from './bookmarklet.js?v=2611281925';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281925';
-import { roleName } from './app.js?v=2611281925';
+import * as B from './backend.js?v=2611281931';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611281931';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611281931';
+import { parseDims, parsePrice } from './model.js?v=2611281931';
+import { bookmarkletHref } from './bookmarklet.js?v=2611281931';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611281931';
+import { roleName } from './app.js?v=2611281931';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
 
@@ -201,10 +201,10 @@ function Comments({ list, pid, itemId, canComment, user, setComments }) {
 }
 
 // ---------------- Стая ----------------
-function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m }) {
+function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal }) {
   if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
   const dis = !canEdit;
-  const add = (kind) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; const L = longestWalls(r); r[kind].push(kind === 'doors' ? { id: uid(), wall: r.poly ? L[0].key : 's', off: 20, width: 90, hinge: 'l' } : { id: uid(), wall: r.poly ? (L[1] || L[0]).key : 'n', off: 40, width: 120 }); });
+  const add = (kind, open) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; const L = longestWalls(r); r[kind].push(kind === 'doors' ? { id: uid(), wall: r.poly ? L[0].key : 's', off: 20, width: open ? 100 : 90, hinge: 'l', ...(open ? { open: true, h: 210 } : {}) } : { id: uid(), wall: r.poly ? (L[1] || L[0]).key : 'n', off: 40, width: 120 }); });
   const del = () => {
     const n = doc.items.filter((i) => i.roomId === room.id).length;
     if (!confirm(`Да изтрия ли „${room.name}“${n ? ` и ${n} позиции в нея` : ''}?`)) return;
@@ -220,6 +220,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
       <label class="fld"><span>Дължина</span><${NumIn} value=${room.d} disabled=${dis} min=${50} suf="см" onChange=${(v) => patchRoom({ d: v, ...(room.poly ? { poly: room.poly.map(([x, y]) => [x, Math.round((y * v) / room.d)]) } : {}) })}/></label>
       <label class="fld"><span>${room.slope ? 'Най-високо' : 'Височина'}</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
     </div>
+    ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>
       ${room.slope ? html`
@@ -237,11 +238,13 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     </div>
     <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd>${room.slope ? html`<dt>Площ с височина над 1,5 м</dt><dd>${num(usableArea(room), 2)} м²</dd><dt>Скосен таван (покрив)</dt><dd>${num(slopeArea(room), 1)} м²</dd>` : null}<dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
       <dt>Позиции</dt><dd>${items.length}${!hp ? ' · ' + m(items.reduce((s, i) => s + itemTotal(i, doc), 0)) : ''}</dd></dl>
-    <div class="box"><div class="box-h">Врати ${canEdit ? html`<button class="btn sm" onClick=${() => add('doors')}>${I.plus()} Врата</button>` : null}</div>
-      ${(room.doors || []).map((d) => html`<button class="link" style="color:var(--fg)" onClick=${() => select('o:' + d.id)}>${I.door()} ${d.width} см, ${wallName(wallOf(room, d.wall).key)}</button>`)}
+    <div class="box"><div class="box-h">Врати и проходи ${canEdit ? html`<span class="row" style="gap:6px"><button class="btn sm" onClick=${() => add('doors')}>${I.plus()} Врата</button><button class="btn sm" onClick=${() => add('doors', true)}>${I.plus()} Проход</button></span>` : null}</div>
+      ${(room.doors || []).map((d) => html`<div class="row"><button class="link" style="color:var(--fg);flex:1;text-align:left" onClick=${() => select('o:' + d.id)}>${I.door()} ${d.open ? 'Проход' : 'Врата'} ${d.width} см, ${wallName(wallOf(room, d.wall).key)}</button>
+        ${canEdit ? html`<button class="btn ghost sm icon" title="Махни" aria-label="Махни" onClick=${() => mut((x) => { const r = x.rooms.find((q) => q.id === room.id); r.doors = r.doors.filter((o) => o.id !== d.id); })}>${I.trash()}</button>` : null}</div>`)}
       ${!(room.doors || []).length ? html`<span class="mu" style="font-size:13px">Няма врати.</span>` : null}</div>
     <div class="box"><div class="box-h">Прозорци ${canEdit ? html`<button class="btn sm" onClick=${() => add('windows')}>${I.plus()} Прозорец</button>` : null}</div>
-      ${(room.windows || []).map((d) => html`<button class="link" style="color:var(--fg)" onClick=${() => select('o:' + d.id)}>${I.win()} ${d.width} см, ${wallName(wallOf(room, d.wall).key)}</button>`)}
+      ${(room.windows || []).map((d) => html`<div class="row"><button class="link" style="color:var(--fg);flex:1;text-align:left" onClick=${() => select('o:' + d.id)}>${I.win()} ${d.width} см, ${wallName(wallOf(room, d.wall).key)}</button>
+        ${canEdit ? html`<button class="btn ghost sm icon" title="Махни" aria-label="Махни" onClick=${() => mut((x) => { const r = x.rooms.find((q) => q.id === room.id); r.windows = r.windows.filter((o) => o.id !== d.id); })}>${I.trash()}</button>` : null}</div>`)}
       ${!(room.windows || []).length ? html`<span class="mu" style="font-size:13px">Няма прозорци.</span>` : null}</div>
     ${room.poly ? html`<div class="row"><span class="mu" style="font-size:12.5px;flex:1">Стаята е с ${room.poly.length} стени (нестандартна форма). Ширината и дължината я разпъват пропорционално.</span>
       ${canEdit ? html`<button class="btn sm" onClick=${() => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); delete r.poly; for (const o of [...(r.doors || []), ...(r.windows || [])]) if (/^p/.test(o.wall)) { o.wall = 's'; o.off = Math.min(o.off, r.w - o.width); } })}>Направи правоъгълна</button>` : null}</div>` : null}
@@ -258,13 +261,15 @@ function OpeningDetails({ room, selId, mut, canEdit, select }) {
   const dis = !canEdit;
   const len = wallOf(room, op.wall).len;
   return html`
-    <div class="ins-h"><div class="ins-img">${kind === 'doors' ? I.door() : I.win()}</div><div><div class="ins-cat">${room.name}</div><b style="font-size:18px">${kind === 'doors' ? 'Врата' : 'Прозорец'}</b></div></div>
+    <div class="ins-h"><div class="ins-img">${kind === 'doors' ? I.door() : I.win()}</div><div><div class="ins-cat">${room.name}</div><b style="font-size:18px">${kind === 'doors' ? (op.open ? 'Проход' : 'Врата') : 'Прозорец'}</b></div></div>
     <label class="fld"><span>Стена</span><div class="chips">${roomWalls(room).map((w) => html`<button class=${'chip' + (wallOf(room, op.wall).key === w.key ? ' on' : '')} disabled=${dis} onClick=${() => P({ wall: w.key, off: Math.max(0, Math.min(op.off, w.len - op.width)) })}>${room.poly ? `${wallName(w.key).replace('стена ', '')} · ${Math.round(w.len)} см` : wallName(w.key).replace(' стена', '')}</button>`)}</div></label>
     <div class="grid2">
       <label class="fld"><span>Ширина</span><${NumIn} value=${op.width} disabled=${dis} min=${30} suf="см" onChange=${(v) => P({ width: v })}/></label>
       <label class="fld"><span>От ъгъла</span><${NumIn} value=${op.off} disabled=${dis} min=${0} suf="см" onChange=${(v) => P({ off: Math.min(v, len - op.width) })}/></label>
     </div>
-    ${kind === 'doors' ? html`<label class="fld"><span>Панти</span><div class="chips"><button class=${'chip' + (op.hinge !== 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'l' })}>отляво</button><button class=${'chip' + (op.hinge === 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'r' })}>отдясно</button></div></label>` : null}
+    ${kind === 'doors' ? html`<label class="fld"><span>Вид</span><div class="chips"><button class=${'chip' + (!op.open ? ' on' : '')} disabled=${dis} onClick=${() => P({ open: false })}>Врата с крило</button><button class=${'chip' + (op.open ? ' on' : '')} disabled=${dis} onClick=${() => P({ open: true, h: op.h || 210 })}>Проход без врата</button></div></label>` : null}
+    ${kind === 'doors' && op.open ? html`<label class="fld"><span>Височина на прохода</span><${NumIn} value=${op.h || 210} disabled=${dis} min=${150} suf="см" onChange=${(v) => P({ h: v })}/></label>` : null}
+    ${kind === 'doors' && !op.open ? html`<label class="fld"><span>Панти</span><div class="chips"><button class=${'chip' + (op.hinge !== 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'l' })}>отляво</button><button class=${'chip' + (op.hinge === 'r' ? ' on' : '')} disabled=${dis} onClick=${() => P({ hinge: 'r' })}>отдясно</button></div></label>` : null}
     <div class="actions"><button class="btn sm" onClick=${() => select('room')}>${I.back()} Към стаята</button>
       ${canEdit ? html`<button class="btn sm danger" onClick=${() => { mut((d) => { const r = d.rooms.find((r) => r.id === room.id); r[kind] = r[kind].filter((o) => o.id !== id); }); select('room'); }}>${I.trash()} Махни</button>` : null}</div>`;
 }
@@ -435,7 +440,7 @@ function exportPdf(doc, calc, hp) {
 }
 
 // ---------------- Модални прозорци ----------------
-export function AddItemModal({ doc, room, onClose, onAdd }) {
+export function AddItemModal({ doc, room, onClose, onAdd, onKitchen }) {
   const [p, setP] = useState({ name: '', cat: 'furniture', price: 0, w: 100, d: 60, h: 80, url: '', store: '', unit: 'бр', days: 7, placed: true, roomId: room ? room.id : '' });
   const [busy, setBusy] = useState(false);
   const [preset, setPreset] = useState(null);
@@ -459,6 +464,7 @@ export function AddItemModal({ doc, room, onClose, onAdd }) {
     onAdd([x]);
   };
   return html`<${Modal} title="Добави разход" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави</button>`}>
+    ${onKitchen ? html`<button class="link" style="justify-self:start" onClick=${onKitchen}>🍳 Цяла кухня наведнъж (шкафове, плот, мивка, уреди)</button>` : null}
     <label class="fld"><span>Линк от магазин (по желание)</span><div class="copy"><input class="in" value=${p.url} placeholder="Постави линк към продукта" onInput=${(e) => S({ url: e.target.value.trim() })} onPaste=${() => setTimeout(grab, 50)}/>
       <button class="btn" onClick=${grab} disabled=${busy || !p.url}>${busy ? 'Чета…' : 'Вземи'}</button></div></label>
     ${fail ? html`<div class="box"><b style="font-size:13px">Магазинът не пуска автоматично четене. Има два лесни начина:</b>

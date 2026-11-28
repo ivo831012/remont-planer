@@ -1,8 +1,8 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611281925';
-import { imageColor } from './imgcolor.js?v=2611281925';
-import { I } from './ui.js?v=2611281925';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, slopeRun } from './model.js?v=2611281931';
+import { imageColor } from './imgcolor.js?v=2611281931';
+import { I } from './ui.js?v=2611281931';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -154,9 +154,10 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     const leaf = P(W, ht, op.width), hp = P(W, ht, 0);
     openings.push(html`<g class=${'opening' + (selId === 'o:' + d.id ? ' sel' : '')} onPointerDown=${(e) => onDownOpening(e, 'doors', d)}>
       <polygon class="door-gap" points=${rectPoly(W, op.off, op.off + op.width, -T - 0.5, 0.5)}/>
-      <polygon class="door-arc" points=${pts(arc)} vector-effect="non-scaling-stroke"/>
-      <line class="door-leaf" x1=${hp[0]} y1=${hp[1]} x2=${leaf[0]} y2=${leaf[1]} vector-effect="non-scaling-stroke"/>
-      <text class="dimtxt" x=${P(W, op.off + op.width / 2, -T - 14)[0]} y=${P(W, op.off + op.width / 2, -T - 14)[1]} font-size=${fs * 0.85}>врата ${op.width}</text>
+      ${op.open ? html`<line class="pass-l" x1=${P(W, op.off, -T)[0]} y1=${P(W, op.off, -T)[1]} x2=${P(W, op.off, 0)[0]} y2=${P(W, op.off, 0)[1]} vector-effect="non-scaling-stroke"/><line class="pass-l" x1=${P(W, op.off + op.width, -T)[0]} y1=${P(W, op.off + op.width, -T)[1]} x2=${P(W, op.off + op.width, 0)[0]} y2=${P(W, op.off + op.width, 0)[1]} vector-effect="non-scaling-stroke"/>`
+        : html`<polygon class="door-arc" points=${pts(arc)} vector-effect="non-scaling-stroke"/>
+      <line class="door-leaf" x1=${hp[0]} y1=${hp[1]} x2=${leaf[0]} y2=${leaf[1]} vector-effect="non-scaling-stroke"/>`}
+      <text class="dimtxt" x=${P(W, op.off + op.width / 2, -T - 14)[0]} y=${P(W, op.off + op.width / 2, -T - 14)[1]} font-size=${fs * 0.85}>${op.open ? 'проход' : 'врата'} ${op.width}</text>
     </g>`);
   }
 

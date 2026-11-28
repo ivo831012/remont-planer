@@ -1,13 +1,14 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611281925';
-import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611281925';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611281925';
-import { Plan2D } from './plan2d.js?v=2611281925';
-import { ImportModal } from './importplan.js?v=2611281925';
-import { Overview } from './overview.js?v=2611281925';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611281925';
-import { go, toggleTheme, roleName } from './app.js?v=2611281925';
+import * as B from './backend.js?v=2611281931';
+import { CATS, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta } from './model.js?v=2611281931';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611281931';
+import { Plan2D } from './plan2d.js?v=2611281931';
+import { ImportModal } from './importplan.js?v=2611281931';
+import { KitchenModal } from './kitchen.js?v=2611281931';
+import { Overview } from './overview.js?v=2611281931';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611281931';
+import { go, toggleTheme, roleName } from './app.js?v=2611281931';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc] = useState(null);
@@ -284,7 +285,8 @@ export function Workspace({ pid, user }) {
       <button class=${view === 'more' ? 'on' : ''} onClick=${() => { setView('more'); setSheet(false); if (tab === 'details') setTab('timeline'); }}>${I.more()}Още</button>
     </nav>
 
-    ${modal === 'add' ? html`<${AddItemModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr) => { addItems(arr); setModal(null); }}/>` : null}
+    ${modal === 'add' ? html`<${AddItemModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr) => { addItems(arr); setModal(null); }} onKitchen=${canEdit && room ? () => setModal('kitchen') : null}/>` : null}
+    ${modal === 'kitchen' && room ? html`<${KitchenModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onApply=${(arr) => { mut((d) => { d.items = d.items.filter((i) => !(i.roomId === room.id && i.group === 'kitchen')); arr.forEach((p) => d.items.push(newItem(p))); }); setModal(null); setMode('2d'); setSelId(null); toast(`Наредих кухнята: ${arr.length} позиции. Всяка може да се мести и сменя.`, 4500); }}/>` : null}
     ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
     ${modal === 'share' ? html`<${ShareModal} pid=${pid} doc=${doc} onClose=${() => setModal(null)}/>` : null}
     ${modal === 'settings' ? html`<${SettingsModal} doc=${doc} mut=${mut} isOwner=${meta.role === 'owner'} onDelete=${async () => { await B.deleteProject(pid); pending.current = null; go('#/'); }} onClose=${() => setModal(null)}/>` : null}
@@ -303,7 +305,7 @@ function View3D({ doc, room }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611281925').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611281931').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

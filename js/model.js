@@ -289,7 +289,7 @@ export function computeAll(doc) {
         if (rectsOverlap(A, placedRect(placed[b]), 1)) signals.push({ kind: 'wa', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} се застъпва с ${eff(placed[b]).name}` });
       }
       for (const dr of r.doors || []) {
-        if (guessKind(placed[a], eff(placed[a]).name) === 'ac') continue;
+        if (dr.open || guessKind(placed[a], eff(placed[a]).name) === 'ac') continue;
         if (rectsOverlap(A, doorRect(r, dr), 2)) signals.push({ kind: 'bad', item: placed[a].id, room: r.id, text: `${eff(placed[a]).name} пречи на вратата да се отваря` });
       }
     }
@@ -346,14 +346,15 @@ export const KINDS = [
   ['chair', 'Стол'], ['bed', 'Легло'], ['wardrobe', 'Гардероб'], ['cabinet', 'Шкаф / скрин'], ['nightstand', 'Нощно шкафче'],
   ['shelf', 'Библиотека / етажерка'], ['tv', 'Телевизор'], ['fridge', 'Хладилник'], ['washer', 'Пералня / съдомиялна'],
   ['oven', 'Фурна / печка'], ['bath', 'Вана'], ['shower', 'Душ кабина'], ['sink', 'Мивка'], ['toilet', 'Тоалетна'], ['kitchen', 'Кухненски шкафове'],
-  ['ac', 'Климатик'], ['box', 'Кутия'],
+  ['ac', 'Климатик'], ['upper', 'Горни шкафове'], ['hob', 'Котлони'], ['ksink', 'Кухненска мивка'], ['hood', 'Абсорбатор'], ['box', 'Кутия'],
 ];
 
 const RULES = [
   [/ъглов\s*диван|ъгл/i, 'corner'], [/диван|канапе|sofa/i, 'sofa'], [/фотьойл|кресло|armchair/i, 'armchair'],
   [/бюро|desk/i, 'desk'], [/маса|table/i, 'table'], [/стол|табуретка|chair|stool/i, 'chair'],
   [/легло|спалня|bed\b/i, 'bed'], [/гардероб|wardrobe/i, 'wardrobe'], [/нощн/i, 'nightstand'],
-  [/библиотек|етажерк|стелаж|рафт|shelf|bookcase/i, 'shelf'], [/кухн/i, 'kitchen'],
+  [/горни шкаф|горен ред/i, 'upper'], [/абсорбатор|аспиратор/i, 'hood'], [/котлон|плот за готвене|индукц/i, 'hob'], [/кухненска мивка/i, 'ksink'],
+  [/библиотек|етажерк|стелаж|рафт|shelf|bookcase/i, 'shelf'], [/кухн|долни шкаф/i, 'kitchen'],
   [/шкаф|скрин|бюфет|комод|витрина|cabinet|dresser/i, 'cabinet'], [/телевизор|\btv\b|тв\b/i, 'tv'],
   [/хладилник|фризер|fridge/i, 'fridge'], [/пералн|сушилн|съдомиял|washer/i, 'washer'], [/фурна|печка|котлон|oven/i, 'oven'],
   [/вана|bath/i, 'bath'], [/душ/i, 'shower'], [/мивка|умивалник|sink/i, 'sink'], [/тоалет|клозет|wc|toilet/i, 'toilet'],
@@ -367,7 +368,7 @@ export function guessKind(it, name) {
 
 
 // Телевизорът стои върху мебел или на стената, климатикът е горе на стената: не се броят за застъпване.
-export function isMounted(it) { const k = guessKind(it, eff(it).name); return k === 'tv' || k === 'ac'; }
+export function isMounted(it) { const k = guessKind(it, eff(it).name); return ['tv', 'ac', 'upper', 'hob', 'ksink', 'hood'].includes(k); }
 
 // ---------- Покрития: под и стени от материалите в стаята ----------
 const COLORW = [[/бял|бяло|white/, '#ecebe6'], [/черн|black/, '#34342f'], [/антрацит|графит/, '#4a4d50'], [/сив|grey|gray|бетон/, '#a3a39e'],
