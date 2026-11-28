@@ -406,3 +406,5 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .shapebar{top:auto;bottom:66px}@media (max-width:860px){.shapebar{bottom:86px}.shape-hint{right:12px;font-size:12px}}
 @media (min-width:861px){.shapebar{flex-wrap:nowrap;white-space:nowrap;max-width:none}}
 @media (max-width:860px){.shapebar{top:6px;bottom:auto}.shape-hint{display:none}}
+.undo-g{display:inline-flex;gap:4px}.undo-g .ur{font-size:19px;font-weight:800;line-height:1}.undo-g .btn:disabled{opacity:.4}
+.top-title{overflow:hidden}
