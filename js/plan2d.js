@@ -16,7 +16,7 @@ const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
 function rectPoly(W, t0, t1, s0, s1) { return pts([P(W, t0, s0), P(W, t1, s0), P(W, t1, s1), P(W, t0, s1)]); }
 
-export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged }) {
+export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged, onRotate, onWall, onDelete, onDetails }) {
   const svgRef = useRef(null);
   const [vb, setVb] = useState(null);
   const [pxPerCm, setPx] = useState(1);
@@ -170,6 +170,8 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     return html`<g class=${'fur' + (sel ? ' sel' : '') + (fl === 'bad' ? ' badf' : fl === 'wa' ? ' waf' : '') + (drag && drag.id === it.id ? ' drag' : '')}
         transform=${`translate(${it.x || 0},${it.y || 0})`} onPointerDown=${(ev) => onDownItem(ev, it0)}>
       ${sel ? html`<rect class="selbox" x="-8" y="-8" width=${f.w + 16} height=${f.d + 16} rx="12" vector-effect="non-scaling-stroke"/>` : null}
+      ${(() => { const r = ((it.rot || 0) % 360 + 360) % 360, i = 5; const L = r === 0 ? [i, f.d - i, f.w - i, f.d - i] : r === 90 ? [i, i, i, f.d - i] : r === 180 ? [i, i, f.w - i, i] : [f.w - i, i, f.w - i, f.d - i];
+        return html`<line class="front" x1=${L[0]} y1=${L[1]} x2=${L[2]} y2=${L[3]} vector-effect="non-scaling-stroke"/>`; })()}
       <rect class="b" x="0" y="0" width=${f.w} height=${f.d} rx=${Math.min(10, f.w / 4, f.d / 4)} vector-effect="non-scaling-stroke"/>
       ${showLabel ? html`<text x=${f.w / 2} y=${f.d / 2 - (sel ? fs * 0.6 : 0)} font-size=${fs}>${label}</text>` : null}
       ${sel ? html`<text class="sz" x=${f.w / 2} y=${f.d / 2 + (showLabel ? fs * 0.75 : 0)} font-size=${fs * 0.85}>${Math.round(f.w)} × ${Math.round(f.d)} см</text>` : null}
@@ -177,6 +179,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   });
 
   const dimY = -T - 42, dimX = -T - 42;
+  const selItem = items.find((i) => i.id === selId);
   return html`<svg class="plan" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp} role="img" aria-label=${`План на ${room.name}`}>
     <rect class="wall" x=${-T} y=${-T} width=${room.w + 2 * T} height=${room.d + 2 * T}/>
@@ -195,6 +198,13 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       <text class="dimtxt" x=${dimX - fs * 0.9} y=${room.d / 2} font-size=${fs} transform=${`rotate(-90 ${dimX - fs * 0.9} ${room.d / 2})`}>${num(room.d / 100, 2)} м</text>
     </g>
   </svg>
+  ${selItem && !readOnly ? html`<div class="itbar noprint">
+    <button class="btn sm" onClick=${() => onRotate(selItem.id)} title="Завърти на 90° (клавиш R)">${I.rot()} Завърти</button>
+    <span class="itbar-l">До стена:</span>
+    ${[['n', '↑'], ['e', '→'], ['s', '↓'], ['w', '←']].map(([k, a]) => html`<button class="btn sm icon" onClick=${() => onWall(selItem.id, k)} title=${'Гърбом към ' + { n: 'горната', e: 'дясната', s: 'долната', w: 'лявата' }[k] + ' стена'}>${a}</button>`)}
+    <button class="btn sm icon danger" onClick=${() => onDelete(selItem.id)} title="Изтрий">${I.trash()}</button>
+    <button class="btn sm mob-only" onClick=${onDetails}>Детайли</button>
+  </div>` : null}
   <div class="zoom noprint">
     <button class="btn icon" onClick=${() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Приближи">${I.zin()}</button>
     <button class="btn icon" onClick=${() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Отдалечи">${I.zout()}</button>

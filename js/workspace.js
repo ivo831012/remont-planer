@@ -107,6 +107,19 @@ export function Workspace({ pid, user }) {
     it.x = Math.round((Number(it.x) || 0) + fw / 2 - fd / 2); it.y = Math.round((Number(it.y) || 0) + fd / 2 - fw / 2);
     it.rot = ((it.rot || 0) + 90) % 360;
   });
+  // Гърбом към стена: предната страна гледа навътре в стаята
+  const toWall = (id, wall) => mut((d) => {
+    const it = d.items.find((i) => i.id === id), r = d.rooms.find((x) => x.id === it.roomId), e = eff(it);
+    const rot = { n: 0, e: 90, s: 180, w: 270 }[wall];
+    const fw = rot % 180 ? e.d : e.w, fd = rot % 180 ? e.w : e.d;
+    const cx = (Number(it.x) || 0) + (it.rot % 180 ? e.d : e.w) / 2, cy = (Number(it.y) || 0) + (it.rot % 180 ? e.w : e.d) / 2;
+    it.rot = rot;
+    const clampX = (v) => Math.max(0, Math.min(r.w - fw, Math.round(v))), clampY = (v) => Math.max(0, Math.min(r.d - fd, Math.round(v)));
+    if (wall === 'n') { it.y = 0; it.x = clampX(cx - fw / 2); }
+    if (wall === 's') { it.y = Math.max(0, r.d - fd); it.x = clampX(cx - fw / 2); }
+    if (wall === 'w') { it.x = 0; it.y = clampY(cy - fd / 2); }
+    if (wall === 'e') { it.x = Math.max(0, r.w - fw); it.y = clampY(cy - fd / 2); }
+  });
   const removeItem = (id) => { const it = doc.items.find((i) => i.id === id); mut((d) => { d.items = d.items.filter((i) => i.id !== id); }); setSelId(null); setSheet(false); toast(`„${eff(it).name}“ е изтрит. Ctrl+Z връща.`); };
   const addItems = (arr) => { const ids = arr.map(() => uid()); mut((d) => { arr.forEach((p, i) => d.items.push(newItem({ ...p, id: ids[i], roomId: p.roomId || room.id }))); }); setSelId(ids[0]); setTab('details'); if (narrow) setSheet(true); };
   const patchRoom = (p) => mut((d) => { Object.assign(d.rooms.find((r) => r.id === room.id), p); });
@@ -117,6 +130,7 @@ export function Workspace({ pid, user }) {
     mut((d) => { const empty = d.rooms.length === 1 && !d.items.some((i) => i.roomId === d.rooms[0].id); if (empty) d.rooms = []; d.rooms.push(...made); });
     setRoomId(made[0].id); setSelId('room'); setModal(null); toast(`Добавих ${made.length} стаи. Провери вратите и прозорците във всяка.`, 4500);
   };
+  const selectFromPlan = (id) => { if (narrow && doc.items.some((i) => i.id === id)) { setSelId(id); setTab('details'); } else select(id); };
   const select = (id) => { setSelId(id); setTab('details'); if (narrow && id) setSheet(true); };
 
   const refreshPrices = async () => {
@@ -178,7 +192,7 @@ export function Workspace({ pid, user }) {
     </div>
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
-        : mode === '2d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${select} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged}/>`
+        : mode === '2d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${selectFromPlan} onDetails=${() => setSheet(true)} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged} onRotate=${rotate} onWall=${toWall} onDelete=${removeItem}/>`
         : html`<${View3D} doc=${doc} room=${room}/>`}
       ${room && mode === '2d' && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
       ${mode === '3d' ? html`<div class="hint">Върти с мишка или пръст. Колелцето или два пръста приближават.</div>` : null}

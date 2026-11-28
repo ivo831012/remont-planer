@@ -352,3 +352,9 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .print-doc th,.print-doc td{border-bottom:1px solid #ddd;padding:6px 4px;text-align:left}
 .print-doc td.r,.print-doc th.r{text-align:right}
 .box-h svg{width:17px;height:17px;flex:none}.box-h{gap:8px}
+
+.plan .front{stroke:var(--item-ln);stroke-width:5;stroke-linecap:round;opacity:.55;pointer-events:none}
+.itbar{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;background:var(--sf);padding:6px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.14);white-space:nowrap;z-index:5}
+.itbar .btn.icon{font-size:16px;font-weight:800}
+.itbar-l{font-size:12px;color:var(--mu);font-weight:600;padding-left:4px}
+@media (max-width:860px){.itbar-l{display:none}.itbar{top:6px;gap:4px;padding:5px}}
