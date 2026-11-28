@@ -241,3 +241,29 @@ export function parsePrice(text) {
   const v = parseFloat(s);
   return isFinite(v) && v > 0 ? v : null;
 }
+
+// ---------- Вид мебел за 3D ----------
+export const KINDS = [
+  ['auto', 'Автоматично'], ['sofa', 'Диван'], ['corner', 'Ъглов диван'], ['armchair', 'Фотьойл'], ['table', 'Маса'], ['desk', 'Бюро'],
+  ['chair', 'Стол'], ['bed', 'Легло'], ['wardrobe', 'Гардероб'], ['cabinet', 'Шкаф / скрин'], ['nightstand', 'Нощно шкафче'],
+  ['shelf', 'Библиотека / етажерка'], ['tv', 'Телевизор'], ['fridge', 'Хладилник'], ['washer', 'Пералня / съдомиялна'],
+  ['oven', 'Фурна / печка'], ['bath', 'Вана'], ['shower', 'Душ кабина'], ['sink', 'Мивка'], ['toilet', 'Тоалетна'], ['kitchen', 'Кухненски шкафове'],
+  ['ac', 'Климатик'], ['box', 'Кутия'],
+];
+
+const RULES = [
+  [/ъглов\s*диван|ъгл/i, 'corner'], [/диван|канапе|sofa/i, 'sofa'], [/фотьойл|кресло|armchair/i, 'armchair'],
+  [/бюро|desk/i, 'desk'], [/маса|table/i, 'table'], [/стол|табуретка|chair|stool/i, 'chair'],
+  [/легло|спалня|bed\b/i, 'bed'], [/гардероб|wardrobe/i, 'wardrobe'], [/нощн/i, 'nightstand'],
+  [/библиотек|етажерк|стелаж|рафт|shelf|bookcase/i, 'shelf'], [/кухн/i, 'kitchen'],
+  [/шкаф|скрин|бюфет|комод|витрина|cabinet|dresser/i, 'cabinet'], [/телевизор|\btv\b|тв\b/i, 'tv'],
+  [/хладилник|фризер|fridge/i, 'fridge'], [/пералн|сушилн|съдомиял|washer/i, 'washer'], [/фурна|печка|котлон|oven/i, 'oven'],
+  [/вана|bath/i, 'bath'], [/душ/i, 'shower'], [/мивка|умивалник|sink/i, 'sink'], [/тоалет|клозет|wc|toilet/i, 'toilet'],
+  [/климатик/i, 'ac'],
+];
+export function guessKind(it, name) {
+  if (it.kind && it.kind !== 'auto') return it.kind;
+  for (const [re, k] of RULES) if (re.test(name || '')) return k;
+  return 'box';
+}
+

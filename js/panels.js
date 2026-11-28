@@ -5,6 +5,7 @@ import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQt
 import { I, toast, Modal, NumIn, TextIn } from './ui.js';
 import { parseDims, parsePrice } from './model.js';
 import { bookmarkletHref } from './bookmarklet.js';
+import { KINDS, guessKind } from './model.js';
 import { roleName } from './app.js';
 
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -117,6 +118,11 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
         <label class="fld"><span>Ширина</span><${NumIn} value=${e.w} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ w: v })}/></label>
         <label class="fld"><span>Дълбочина</span><${NumIn} value=${e.d} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ d: v })}/></label>
         <label class="fld"><span>Височина</span><${NumIn} value=${e.h} disabled=${dis} min=${1} suf="см" onChange=${(v) => P({ h: v })}/></label>
+      </div>
+      <div class="grid2">
+        <label class="fld"><span>Вид в 3D</span><select class="in" disabled=${dis} value=${it.kind || 'auto'} onChange=${(ev) => P({ kind: ev.target.value })}>${KINDS.map(([k, n]) => html`<option value=${k}>${k === 'auto' ? `Автоматично (${(KINDS.find((x) => x[0] === guessKind({}, e.name)) || [0, 'кутия'])[1].toLowerCase()})` : n}</option>`)}</select></label>
+        <label class="fld"><span>Цвят в 3D</span><div class="copy"><input class="in" type="color" style="padding:3px;width:54px;flex:none" disabled=${dis} value=${it.color || '#b8c2ba'} onChange=${(ev) => P({ color: ev.target.value })}/>
+          ${it.color && canEdit ? html`<button class="btn sm" onClick=${() => P({ color: '' })}>от снимката</button>` : html`<span class="mu" style="font-size:12px;align-self:center">${e.img ? 'от снимката' : 'по вида'}</span>`}</div></label>
       </div>
       <div class="row"><span class="mu" style="font-size:12.5px">Заема ${num(((Number(e.w) || 0) * (Number(e.d) || 0)) / 10000, 2)} м²</span><span class="grow"></span>
         ${canEdit && it.placed ? html`<button class="btn sm" onClick=${() => rotate(it.id)}>${I.rot()} Завърти</button>` : null}</div>

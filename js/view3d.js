@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 import { eff, footprint, catColor } from './model.js';
+import { buildModel, guessKind, imageColor } from './models3d.js';
 
 export function mount3D(el, doc, room) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
@@ -54,12 +55,20 @@ export function mount3D(el, doc, room) {
     }
     for (const it of doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work')) {
       const e = eff(it), f = footprint(it), h = Number(e.h) || 60;
-      const col = new THREE.Color(catColor(it.cat)).lerp(new THREE.Color(0xffffff), 0.35);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(Math.max(1, f.w - 2), h, Math.max(1, f.d - 2)), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
-      m.position.set((Number(it.x) || 0) + f.w / 2, h / 2, (Number(it.y) || 0) + f.d / 2);
-      m.castShadow = true; m.receiveShadow = true; group.add(m);
-      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x1d2620, transparent: true, opacity: 0.35 }));
-      edges.position.copy(m.position); group.add(edges);
+      const w0 = Math.max(1, Number(e.w) || 1), d0 = Math.max(1, Number(e.d) || 1);
+      const kind = guessKind(it, e.name);
+      const place = (color) => {
+        const m = buildModel(kind, w0, d0, h, color);
+        m.rotation.y = -((it.rot || 0) * Math.PI) / 180;
+        m.position.set((Number(it.x) || 0) + f.w / 2, 0, (Number(it.y) || 0) + f.d / 2);
+        m.userData.item = it.id;
+        return m;
+      };
+      if (it.color) group.add(place(it.color));
+      else {
+        const m = place(null); group.add(m);
+        if (e.img) imageColor(e.img).then((c) => { if (c && m.parent) { const n = place(c); group.remove(m); group.add(n); } });
+      }
     }
     const r = Math.max(W, D);
     sun.position.set(W * 0.3, H * 3, -D * 0.6); sun.target.position.set(W / 2, 0, D / 2); scene.add(sun.target);
