@@ -39,11 +39,24 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
   const physical = it.cat === 'furniture' || it.cat === 'appliance' || it.cat === 'other';
   const eta = itemEta(it);
 
-  const grab = async () => {
-    if (!e.url) { toast('Постави линк към продукта.'); return; }
-    setFetching(true);
+  const [fail, setFail] = useState(false);
+  useEffect(() => setFail(false), [it.id]);
+  // запомня към коя мебел да се закачи продуктът, ако го добавиш с отметката „+ Планер“
+  const markTarget = () => { try { sessionStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id })); localStorage.setItem('rp.linkTarget', JSON.stringify({ pid, itemId: it.id, t: Date.now() })); } catch {} };
+  const fromText = (t) => {
+    const dm = parseDims(t), pr = parsePrice(t), p = {};
+    if (pr) p.price = pr; if (dm.w) p.w = dm.w; if (dm.d) p.d = dm.d; if (dm.h) p.h = dm.h;
+    if (!pr && !dm.w) { toast('Не намерих цена или размери в текста.'); return; }
+    P(p); if (pr) mut((d) => { const x = d.items.find((i) => i.id === it.id); x.priceHistory = [...(x.priceHistory || []), { t: todayStr(), p: pr }].slice(-30); });
+    toast(`Взех ${[pr ? 'цена ' + money(pr, doc) : '', dm.w ? `размер ${dm.w}×${dm.d || '?'}${dm.h ? '×' + dm.h : ''} см` : ''].filter(Boolean).join(' и ')}.`);
+  };
+  const grab = async (u) => {
+    const url = typeof u === 'string' ? u : e.url;
+    if (!url) { toast('Постави линк към продукта.'); return; }
+    setFetching(true); markTarget();
     try {
-      const r = await B.fetchProduct(e.url);
+      const r = await B.fetchProduct(url);
+      setFail(!r.price);
       const p = {};
       if (r.name) p.name = r.name.slice(0, 80);
       if (r.price) p.price = r.price;
@@ -54,7 +67,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
       P(p);
       if (r.price) mut((d) => { const x = d.items.find((i) => i.id === it.id); x.priceHistory = [...(x.priceHistory || []), { t: todayStr(), p: r.price }].slice(-30); });
       toast(r.price ? `Взех цена ${money(r.price, doc)}${r.w ? `, размер ${r.w}×${r.d || '?'} см` : ''}${r.currency && r.currency !== 'EUR' ? ' (' + r.currency + ')' : ''}.` : 'Взех името, но не и цената. Въведи я ръчно.');
-    } catch (x) { toast(x.message, 4500); }
+    } catch (x) { setFail(true); if (!/блокира|403/.test(x.message)) toast(x.message, 4500); }
     setFetching(false);
   };
   const addVariant = () => mut((d) => {
@@ -93,9 +106,14 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
     : canEdit ? html`<button class="link" onClick=${addVariant}>${I.copy()} Сравни с друг вариант</button>` : null}
 
     ${!hp ? html`<div class="box">
-      <label class="fld"><span>Линк към продукта</span><div class="copy"><${TextIn} value=${e.url} disabled=${dis} placeholder="https://…" onChange=${(v) => P({ url: v.trim() })}/>
-        ${canEdit ? html`<button class="btn" onClick=${grab} disabled=${fetching} title="Вземи име, цена и снимка">${fetching ? '…' : I.refresh()}</button>` : null}</div></label>
-      ${e.url ? html`<a class="link" href=${e.url} target="_blank" rel="noopener noreferrer">${I.ext()} Отвори в ${e.store || 'магазина'}</a>` : null}
+      <label class="fld"><span>${e.url ? 'Линк към продукта' : 'Свържи с линк от магазин'}</span><div class="copy"><${TextIn} value=${e.url} disabled=${dis} placeholder="Постави линк към продукта" onChange=${(v) => P({ url: v.trim() })}
+          onPaste=${(ev) => { const t = (ev.clipboardData && ev.clipboardData.getData('text') || '').trim(); if (/^https?:\/\//.test(t)) setTimeout(() => grab(t), 30); }}/>
+        ${canEdit ? html`<button class="btn" onClick=${grab} disabled=${fetching || !e.url} title="Вземи цена, размери и снимка от линка">${fetching ? 'Чета…' : html`${I.refresh()}<span>Вземи</span>`}</button>` : null}</div></label>
+      ${canEdit && !e.url ? html`<span class="mu" style="font-size:12.5px">Постави линка и ще взема цената, размерите и снимката от магазина.</span>` : null}
+      ${e.url ? html`<a class="link" href=${e.url} target="_blank" rel="noopener noreferrer" onClick=${markTarget}>${I.ext()} Отвори в ${e.store || 'магазина'}</a>` : null}
+      ${fail && canEdit ? html`<div class="box" style="background:var(--sf2)"><b style="font-size:13px">Магазинът не пуска автоматично четене. Има два лесни начина:</b>
+        <label class="fld"><span>1. Отвори продукта, маркирай всичко (Ctrl+A), копирай и го постави тук</span><textarea class="in" style="min-height:54px" placeholder="Постави текста от страницата…" onInput=${(ev) => { if (ev.target.value.length > 20) fromText(ev.target.value); }}></textarea></label>
+        <span class="mu" style="font-size:12.5px">2. На компютър: отвори продукта и натисни отметката „+ Планер“. Ще те попитам дали да обновя тази мебел („${e.name}“).</span></div>` : null}
       <div class="grid2">
         <label class="fld"><span>Цена за ${it.unit}</span><${NumIn} value=${e.price} disabled=${dis} min=${0} suf=${doc.currency} onChange=${(v) => P({ price: v })}/></label>
         <label class="fld"><span>Магазин</span><${TextIn} value=${e.store} disabled=${dis} onChange=${(v) => P({ store: v })}/></label>

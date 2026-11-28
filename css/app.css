@@ -339,6 +339,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
   .imp{grid-template-columns:1fr}
   .imp-c{max-height:46vh}
   .mob-only{display:inline-flex}
+  .desk-only{display:none}
   .modal{padding:18px}
   .grid3{grid-template-columns:1fr 1fr}
 }
@@ -358,3 +359,15 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .itbar .btn.icon{font-size:16px;font-weight:800}
 .itbar-l{font-size:12px;color:var(--mu);font-weight:600;padding-left:4px}
 @media (max-width:860px){.itbar-l{display:none}.itbar{top:6px;gap:4px;padding:5px}}
+/* общ план на имота */
+.plan.ov .ovroom{cursor:pointer}
+.plan.ov .ovfloor{fill:var(--plan-bg);transition:fill .15s}
+.plan.ov .ovroom:hover .ovfloor{fill:var(--ac-bg)}
+.plan.ov .ovroom.cur .ovfloor{fill:var(--ac-bg)}
+.plan.ov .ovroom.cur .wall{fill:var(--ac)}
+.plan.ov .ovroom.drag{opacity:.85;cursor:grabbing}
+.plan.ov .ovfur{fill:var(--mu);fill-opacity:.18;stroke:var(--mu);stroke-opacity:.45;stroke-width:1;vector-effect:non-scaling-stroke}
+.plan.ov .ovdoor{fill:var(--plan-bg)}
+.plan.ov .ovwin{fill:var(--plan-bg)}
+.plan.ov .ovname{font-weight:700;fill:var(--fg);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px;stroke-linejoin:round}
+.plan.ov .ovsz{fill:var(--mu);text-anchor:middle;dominant-baseline:middle;pointer-events:none;paint-order:stroke;stroke:var(--plan-bg);stroke-width:4px}

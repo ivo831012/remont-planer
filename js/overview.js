@@ -1,0 +1,138 @@
+// Общ план на целия имот: всички стаи наредени както са в реалността.
+// Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+import { footprint, num, roomArea } from './model.js';
+import { I } from './ui.js';
+
+const T = 14, GAP = 60, SNAP = 22;
+
+// Стаите без позиция (ръчно добавени) се нареждат на редове под/до вече позиционираните.
+export function layoutRooms(rooms) {
+  const pos = {};
+  const placed = rooms.filter((r) => Number.isFinite(r.planX) && Number.isFinite(r.planY));
+  let maxX = 0, maxY = 0;
+  for (const r of placed) { pos[r.id] = { x: r.planX, y: r.planY }; maxX = Math.max(maxX, r.planX + r.w); maxY = Math.max(maxY, r.planY + r.d); }
+  const rest = rooms.filter((r) => !pos[r.id]);
+  const rowW = Math.max(maxX, 1100);
+  let x = 0, y = placed.length ? maxY + T * 2 + GAP : 0, rowH = 0;
+  for (const r of rest) {
+    if (x > 0 && x + r.w > rowW) { x = 0; y += rowH + T * 2 + GAP; rowH = 0; }
+    pos[r.id] = { x, y }; x += r.w + T * 2 + GAP; rowH = Math.max(rowH, r.d);
+  }
+  return pos;
+}
+
+export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
+  const svgRef = useRef(null);
+  const [vb, setVb] = useState(null);
+  const [drag, setDrag] = useState(null); // {id, x, y, sx, sy, ox, oy, moved}
+  const [pxPerCm, setPx] = useState(0.5);
+  const pan = useRef(null);
+  const pos = layoutRooms(doc.rooms);
+  const P = (r) => (drag && drag.id === r.id ? { x: drag.x, y: drag.y } : pos[r.id]);
+
+  const fit = () => {
+    const el = svgRef.current; if (!doc.rooms.length) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const r of doc.rooms) { const p = pos[r.id]; x0 = Math.min(x0, p.x - T); y0 = Math.min(y0, p.y - T); x1 = Math.max(x1, p.x + r.w + T); y1 = Math.max(y1, p.y + r.d + T); }
+    const m = Math.max(60, (x1 - x0) * 0.06);
+    let x = x0 - m, y = y0 - m, w = x1 - x0 + 2 * m, h = y1 - y0 + 2.8 * m; // отдолу място за подсказката
+    if (el) { const ar = el.clientWidth / Math.max(1, el.clientHeight); if (w / h < ar) { const nw = h * ar; x -= (nw - w) / 2; w = nw; } else { const nh = w / ar; y -= (nh - h) / 2; h = nh; } }
+    setVb({ x, y, w, h });
+  };
+  const key = doc.rooms.map((r) => `${r.id}:${r.w}:${r.d}:${Number.isFinite(r.planX)}`).join('|');
+  useEffect(fit, [key]);
+  useEffect(() => { const el = svgRef.current; if (!el) return; const ro = new ResizeObserver(() => fit()); ro.observe(el); return () => ro.disconnect(); }, [key]);
+  useEffect(() => { const el = svgRef.current; if (el && vb) setPx(el.clientWidth / vb.w); }, [vb]);
+
+  const toCm = (e) => { const el = svgRef.current, pt = el.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(el.getScreenCTM().inverse()); return [p.x, p.y]; };
+  const zoomAt = (k, cx, cy) => setVb((v) => { const nw = Math.min(Math.max(v.w * k, 200), 20000), kk = nw / v.w; return { x: cx - (cx - v.x) * kk, y: cy - (cy - v.y) * kk, w: nw, h: v.h * kk }; });
+  useEffect(() => {
+    const el = svgRef.current; if (!el) return;
+    const wh = (e) => { e.preventDefault(); const [cx, cy] = toCm(e); zoomAt(e.deltaY > 0 ? 1.12 : 1 / 1.12, cx, cy); };
+    el.addEventListener('wheel', wh, { passive: false }); return () => el.removeEventListener('wheel', wh);
+  }, [vb != null]);
+
+  // залепване към стените на съседните стаи
+  const snap = (r, x, y) => {
+    let bx = null, by = null;
+    for (const o of doc.rooms) {
+      if (o.id === r.id) continue; const q = pos[o.id];
+      for (const c of [q.x - T - r.w, q.x + o.w + T, q.x, q.x + o.w - r.w]) if (Math.abs(c - x) < SNAP && (bx == null || Math.abs(c - x) < Math.abs(bx - x))) bx = c;
+      for (const c of [q.y - T - r.d, q.y + o.d + T, q.y, q.y + o.d - r.d]) if (Math.abs(c - y) < SNAP && (by == null || Math.abs(c - y) < Math.abs(by - y))) by = c;
+    }
+    return { x: Math.round(bx ?? x), y: Math.round(by ?? y) };
+  };
+
+  const onDownRoom = (e, r) => {
+    if (e.button > 0) return; e.stopPropagation();
+    svgRef.current.setPointerCapture(e.pointerId);
+    const [cx, cy] = toCm(e), p = pos[r.id];
+    setDrag({ id: r.id, x: p.x, y: p.y, ox: cx - p.x, oy: cy - p.y, sx: e.clientX, sy: e.clientY, moved: false });
+  };
+  const onDownBg = (e) => { svgRef.current.setPointerCapture(e.pointerId); pan.current = { sx: e.clientX, sy: e.clientY, v: vb }; };
+  const onMoveP = (e) => {
+    if (drag) {
+      const moved = drag.moved || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6;
+      if (!moved || readOnly) return setDrag((d) => d && { ...d, moved });
+      const [cx, cy] = toCm(e), r = doc.rooms.find((x) => x.id === drag.id);
+      setDrag((d) => d && { ...d, moved: true, ...snap(r, cx - d.ox, cy - d.oy) });
+    } else if (pan.current) {
+      const p = pan.current, k = p.v.w / svgRef.current.clientWidth;
+      setVb({ ...p.v, x: p.v.x - (e.clientX - p.sx) * k, y: p.v.y - (e.clientY - p.sy) * k });
+    }
+  };
+  const onUpP = () => {
+    if (drag) {
+      if (!drag.moved) onOpen(drag.id);
+      else if (!readOnly) { const all = { ...pos, [drag.id]: { x: drag.x, y: drag.y } }; onMove(all); }
+      setDrag(null);
+    }
+    pan.current = null;
+  };
+
+  if (!vb) return html`<svg class="plan" ref=${svgRef}></svg>`;
+  const fs = 13 / pxPerCm;
+
+  const rooms = doc.rooms.map((r) => {
+    const p = P(r), cur = r.id === currentId;
+    const its = doc.items.filter((i) => i.roomId === r.id && i.placed && i.cat !== 'material' && i.cat !== 'work');
+    const op = [];
+    for (const d of r.doors || []) op.push(seg(r, d, 'door-gap'));
+    for (const w of r.windows || []) op.push(seg(r, w, 'win-l'));
+    const sz = `${num(roomArea(r), 1)} м² · ${num(r.w / 100, 2)}×${num(r.d / 100, 2)}`;
+    const nfs = Math.min(fs * 1.15, (r.w * 0.9) / Math.max(3, r.name.length * 0.6));
+    const big = r.d > fs * 3.2 && r.w > sz.length * fs * 0.9 * 0.56;
+    return html`<g class=${'ovroom' + (cur ? ' cur' : '') + (drag && drag.id === r.id && drag.moved ? ' drag' : '')} transform=${`translate(${p.x},${p.y})`}
+        onPointerDown=${(e) => onDownRoom(e, r)} role="button" aria-label=${'Отвори ' + r.name}>
+      <rect class="wall" x=${-T} y=${-T} width=${r.w + 2 * T} height=${r.d + 2 * T}/>
+      <rect class="ovfloor" x="0" y="0" width=${r.w} height=${r.d}/>
+      ${op}
+      ${its.map((it) => { const f = footprint(it); return html`<rect class="ovfur" x=${it.x || 0} y=${it.y || 0} width=${f.w} height=${f.d} rx="4"/>`; })}
+      <text class="ovname" x=${r.w / 2} y=${r.d / 2 - (big ? fs * 0.25 : -fs * 0.35)} font-size=${nfs}>${r.name}</text>
+      ${big ? html`<text class="ovsz" x=${r.w / 2} y=${r.d / 2 + fs * 1.05} font-size=${fs * 0.9}>${sz}</text>` : null}
+    </g>`;
+  });
+
+  return html`<svg class="plan ov" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+      onPointerDown=${onDownBg} onPointerMove=${onMoveP} onPointerUp=${onUpP} onPointerCancel=${onUpP} role="img" aria-label="План на целия имот">
+    ${rooms}
+  </svg>
+  <div class="zoom noprint">
+    <button class="btn icon" onClick=${() => zoomAt(1 / 1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Приближи">${I.zin()}</button>
+    <button class="btn icon" onClick=${() => zoomAt(1.25, vb.x + vb.w / 2, vb.y + vb.h / 2)} aria-label="Отдалечи">${I.zout()}</button>
+    <button class="btn icon" onClick=${fit} aria-label="Целият план">${I.fit()}</button>
+  </div>`;
+}
+
+// врата или прозорец като отрязък в стената
+function seg(r, o, cls) {
+  const a = o.off, b = o.off + o.width;
+  const R = { n: [a, -T, o.width, T], s: [a, r.d, o.width, T], w: [-T, a, T, o.width], e: [r.w, a, T, o.width] }[o.wall];
+  if (!R) return null;
+  if (cls === 'win-l') {
+    const mid = { n: [a, -T / 2, b, -T / 2], s: [a, r.d + T / 2, b, r.d + T / 2], w: [-T / 2, a, -T / 2, b], e: [r.w + T / 2, a, r.w + T / 2, b] }[o.wall];
+    return html`<rect class="ovwin" x=${R[0]} y=${R[1]} width=${R[2]} height=${R[3]}/><line class="win-l" x1=${mid[0]} y1=${mid[1]} x2=${mid[2]} y2=${mid[3]} vector-effect="non-scaling-stroke"/>`;
+  }
+  return html`<rect class="ovdoor" x=${R[0]} y=${R[1] - 0.5} width=${R[2]} height=${R[3] + 1}/>`;
+}

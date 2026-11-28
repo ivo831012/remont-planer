@@ -1,7 +1,7 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
-import { html, render, useState, useEffect } from '../vendor/preact-htm.js';
+import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
 import * as B from './backend.js';
-import { newProject, newItem, parseDims, parsePrice, todayStr } from './model.js';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js';
 import { I, Toast, toast, Modal, TextIn } from './ui.js';
 import { Workspace } from './workspace.js';
 
@@ -128,8 +128,30 @@ function AddFromShop({ payload }) {
   const price = d.p || parsePrice(d.t || '');
   const [list, setList] = useState(null), [pid, setPid] = useState(''), [doc, setDoc] = useState(null), [roomId, setRoomId] = useState('');
   const [name, setName] = useState((d.n || 'Продукт').slice(0, 80)), [busy, setBusy] = useState(false);
-  useEffect(() => { B.listProjects().then((l) => { const ok = l.filter((p) => p.role === 'owner' || p.role === 'editor'); setList(ok); if (ok[0]) setPid(ok[0].id); }).catch((e) => toast(e.message)); }, []);
-  useEffect(() => { if (!pid) return; setDoc(null); B.loadProject(pid).then(({ doc }) => { setDoc(doc); setRoomId(doc.rooms[0] ? doc.rooms[0].id : ''); }).catch((e) => toast(e.message)); }, [pid]);
+  // ако идваш от „Свържи с линк“ на вече добавена мебел, предлагам да обновя нея
+  const target = useMemo(() => { try { const t = JSON.parse(localStorage.getItem('rp.linkTarget') || 'null'); return t && Date.now() - (t.t || 0) < 6 * 3600e3 ? t : null; } catch { return null; } }, []);
+  const [mode, setMode] = useState(target ? 'update' : 'new'), [itemId, setItemId] = useState(target ? target.itemId : '');
+  useEffect(() => { B.listProjects().then((l) => { const ok = l.filter((p) => p.role === 'owner' || p.role === 'editor'); setList(ok); const t = target && ok.find((p) => p.id === target.pid); if (t) setPid(t.id); else if (ok[0]) setPid(ok[0].id); }).catch((e) => toast(e.message)); }, []);
+  useEffect(() => { if (!pid) return; setDoc(null); B.loadProject(pid).then(({ doc }) => { setDoc(doc); setRoomId(doc.rooms[0] ? doc.rooms[0].id : ''); if (!doc.items.some((i) => i.id === itemId)) setItemId((doc.items.find((i) => i.cat === 'furniture' || i.cat === 'appliance') || {}).id || ''); }).catch((e) => toast(e.message)); }, [pid]);
+  const linkable = doc ? doc.items.filter((i) => i.cat !== 'work') : [];
+  const update = async () => {
+    setBusy(true);
+    try {
+      const items = doc.items.map((x) => {
+        if (x.id !== itemId) return x;
+        const y = structuredClone(x), p = { url: B.cleanUrl(d.u || ''), store: d.s || eff(x).store || '' };
+        if (d.i) p.img = d.i; if (price) p.price = price;
+        if (dims.w) p.w = dims.w; if (dims.d) p.d = dims.d; if (dims.h) p.h = dims.h;
+        const tgt = y.variants && y.variants.length ? y.variants[Math.min(y.vi || 0, y.variants.length - 1)] : y;
+        Object.assign(tgt, p);
+        if (price) y.priceHistory = [...(y.priceHistory || []), { t: todayStr(), p: price }].slice(-30);
+        return y;
+      });
+      await B.saveProject(pid, { ...doc, items });
+      try { localStorage.removeItem('rp.linkTarget'); } catch {}
+      go('#/p/' + pid);
+    } catch (e) { toast(e.message); setBusy(false); }
+  };
   const add = async () => {
     setBusy(true);
     try {
@@ -146,11 +168,14 @@ function AddFromShop({ payload }) {
     <h2 style="margin:0">Добави в планера</h2>
     <div class="row" style="gap:12px">${d.i ? html`<img src=${d.i} alt="" referrerpolicy="no-referrer" style="width:72px;height:72px;object-fit:cover;border-radius:12px;background:var(--sf2)"/>` : null}
       <div style="display:grid;gap:2px"><b>${price ? price + ' ' + (d.c === 'BGN' ? 'лв' : '€') : 'без цена'}</b><span class="mu" style="font-size:13px">${d.s || ''}${dims.w ? ` · ${dims.w}×${dims.d || '?'}${dims.h ? '×' + dims.h : ''} см` : ' · размерите въведи после'}</span></div></div>
-    <label class="fld"><span>Име</span><input class="in" value=${name} onInput=${(e) => setName(e.target.value)}/></label>
+    <div class="seg" style="justify-self:start"><button class=${mode === 'new' ? 'on' : ''} onClick=${() => setMode('new')}>Нова мебел</button><button class=${mode === 'update' ? 'on' : ''} onClick=${() => setMode('update')}>Обнови добавена</button></div>
+    ${mode === 'new' ? html`<label class="fld"><span>Име</span><input class="in" value=${name} onInput=${(e) => setName(e.target.value)}/></label>` : null}
     ${list && !list.length ? html`<div class="err">Нямаш проект, в който можеш да добавяш. Създай първо проект.</div>` : null}
     ${list && list.length ? html`<label class="fld"><span>Проект</span><select class="in" value=${pid} onChange=${(e) => setPid(e.target.value)}>${list.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>` : null}
-    ${doc ? html`<label class="fld"><span>Стая</span><select class="in" value=${roomId} onChange=${(e) => setRoomId(e.target.value)}>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>` : null}
-    <div class="row"><button class="btn" onClick=${() => go('#/')}>Отказ</button><span class="grow"></span><button class="btn pri" disabled=${!doc || busy} onClick=${add}>${busy ? 'Добавям…' : 'Добави'}</button></div>
+    ${doc && mode === 'update' ? html`<label class="fld"><span>Коя мебел да обновя</span><select class="in" value=${itemId} onChange=${(e) => setItemId(e.target.value)}>${linkable.map((i) => html`<option value=${i.id}>${eff(i).name}${doc.rooms.find((r) => r.id === i.roomId) ? ' · ' + doc.rooms.find((r) => r.id === i.roomId).name : ''}</option>`)}</select></label>
+      <span class="mu" style="font-size:12.5px">Ще сложа линка, цената${dims.w ? ', размерите' : ''} и снимката. Мястото ѝ в стаята остава същото.</span>` : null}
+    ${doc && mode === 'new' ? html`<label class="fld"><span>Стая</span><select class="in" value=${roomId} onChange=${(e) => setRoomId(e.target.value)}>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>` : null}
+    <div class="row"><button class="btn" onClick=${() => go('#/')}>Отказ</button><span class="grow"></span>${mode === 'new' ? html`<button class="btn pri" disabled=${!doc || busy} onClick=${add}>${busy ? 'Добавям…' : 'Добави'}</button>` : html`<button class="btn pri" disabled=${!doc || busy || !itemId} onClick=${update}>${busy ? 'Обновявам…' : 'Обнови'}</button>`}</div>
   </div></div>`;
 }
 
