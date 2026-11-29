@@ -1,9 +1,9 @@
 // Стаите като едно цяло: общи стени между съседни стаи, затваряне на процепите, общи врати и прозорци.
 // Всяка стая си остава отделен полигон (room.poly + planX/planY), но две стени, които гледат една към друга
 // на разстояние една дебелина (T), се смятат за една обща стена.
-import { roomWalls, roomPoly } from './model.js?v=2611290012';
-import { layoutRooms } from './overview.js?v=2611290012';
-import { ensurePoly, normalize } from './shapeedit.js?v=2611290012';
+import { roomWalls, roomPoly } from './model.js?v=2611290017';
+import { layoutRooms } from './overview.js?v=2611290017';
+import { ensurePoly, normalize } from './shapeedit.js?v=2611290017';
 
 export const T = 14; // дебелина на вътрешната стена, см
 

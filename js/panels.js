@@ -1,19 +1,20 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290012';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290012';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290012';
-import { parseDims, parsePrice } from './model.js?v=2611290012';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290012';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290012';
-import { roleName } from './app.js?v=2611290012';
-import { sharedWall } from './fitrooms.js?v=2611290012';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290012';
-import { Offers } from './offers.js?v=2611290012';
-import { Stages, StageSelect } from './stages.js?v=2611290012';
-import { calcText } from './matcalc.js?v=2611290012';
-import { ShopSearch } from './shopsearch.js?v=2611290012';
-import { printShopping, printForCrew } from './printout.js?v=2611290012';
+import * as B from './backend.js?v=2611290017';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290017';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290017';
+import { parseDims, parsePrice } from './model.js?v=2611290017';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290017';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290017';
+import { roleName } from './app.js?v=2611290017';
+import { sharedWall } from './fitrooms.js?v=2611290017';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290017';
+import { Receipts } from './receipt.js?v=2611290017';
+import { Offers } from './offers.js?v=2611290017';
+import { Stages, StageSelect } from './stages.js?v=2611290017';
+import { calcText } from './matcalc.js?v=2611290017';
+import { ShopSearch } from './shopsearch.js?v=2611290017';
+import { printShopping, printForCrew } from './printout.js?v=2611290017';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -367,15 +368,18 @@ function Timeline(props) {
 }
 
 // ---------------- Пазаруване ----------------
-function Shopping({ doc, mut, canEdit, hp, m, select, setRoomId }) {
+function Shopping(props) {
+  const { doc, mut, canEdit, hp, m, select, setRoomId } = props;
+  const rc = html`<${Receipts} ...${props}/>`;
   const list = doc.items.filter((i) => i.status !== 'delivered');
   const by = {};
   for (const it of list) { const s = eff(it).store || 'Без магазин'; (by[s] = by[s] || []).push(it); }
   const stores = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
-  if (!stores.length) return html`<div class="empty">${I.check()}<span>Всичко е купено и доставено.</span></div>`;
+  if (!stores.length) return html`${rc}<div class="empty">${I.check()}<span>Всичко е купено и доставено.</span></div>`;
   const toggle = (it) => mut((d) => { const x = d.items.find((i) => i.id === it.id); if (x.status === 'ordered') { x.status = 'toorder'; } else { x.status = 'ordered'; x.orderedAt = x.orderedAt || todayStr(); } });
   return html`<div class="row" style="gap:6px;flex-wrap:wrap"><span class="grow" style="font-weight:700">🖨 Отпечатай</span>
       <button class="btn sm" onClick=${() => printShopping(doc, 'all', hp)}>Общ списък</button><button class="btn sm" onClick=${() => printShopping(doc, 'room', hp)}>По помещения</button></div>
+    ${rc}
     <div class="mu" style="font-size:12.5px">Отметни, когато поръчаш. Доставеното изчезва от списъка.</div>
     <div class="shop">${stores.map((s) => html`<div class="shop-h"><span>${s}</span>${!hp ? html`<span class="num">${m(by[s].filter((i) => i.status !== 'ordered').reduce((a, i) => a + itemTotal(i, doc), 0))}</span>` : null}</div>
       ${by[s].map((it) => { const e = eff(it), done = it.status === 'ordered'; return html`<div class=${'shop-r' + (done ? ' done' : '')}>
