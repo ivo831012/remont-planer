@@ -1,22 +1,22 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291309';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611291309';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611291309';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611291309';
-import { CalcModal } from './matcalc.js?v=2611291309';
-import { AddRoomModal } from './addroom.js?v=2611291309';
-import { fitRooms } from './fitrooms.js?v=2611291309';
-import { layoutRooms } from './overview.js?v=2611291309';
-import { Plan2D } from './plan2d.js?v=2611291309';
-import { ImportModal } from './importplan.js?v=2611291309';
-import { KitchenModal } from './kitchen.js?v=2611291309';
-import { Overview } from './overview.js?v=2611291309';
-import { BudgetModal } from './budget.js?v=2611291309';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611291309';
-import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611291309';
-import { ReceiptModal } from './receipt.js?v=2611291309';
-import { go, toggleTheme, roleName } from './app.js?v=2611291309';
+import * as B from './backend.js?v=2611291320';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611291320';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611291320';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611291320';
+import { CalcModal } from './matcalc.js?v=2611291320';
+import { AddRoomModal } from './addroom.js?v=2611291320';
+import { fitRooms } from './fitrooms.js?v=2611291320';
+import { layoutRooms } from './overview.js?v=2611291320';
+import { Plan2D } from './plan2d.js?v=2611291320';
+import { ImportModal } from './importplan.js?v=2611291320';
+import { KitchenModal } from './kitchen.js?v=2611291320';
+import { Overview } from './overview.js?v=2611291320';
+import { BudgetModal } from './budget.js?v=2611291320';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611291320';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611291320';
+import { ReceiptModal } from './receipt.js?v=2611291320';
+import { go, toggleTheme, roleName, PALETTES, getPalette, setPalette } from './app.js?v=2611291320';
 
 export function Workspace({ pid, user, pub }) { // pub: код от линк само за разглеждане (без акаунт)
   const [doc, setDoc0] = useState(null);
@@ -328,6 +328,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
             ${canEdit ? html`<button onClick=${() => setModal('settings')}>${I.edit()} Име и бюджет</button>` : null}
             ${canEdit && !hp ? html`<button onClick=${refreshPrices}>${I.refresh()} Обнови цените от магазините</button>` : null}
             <button onClick=${toggleTheme}>${I.moon()} Светла или тъмна тема</button>
+            <button onClick=${() => setModal('palette')}>${I.palette()} Цветова схема</button>
             ${pub ? null : html`<button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>`}
             ${meta.role !== 'owner' && B.cloud && !pub ? html`<button onClick=${async () => { if (confirm('Да напусна ли този проект? Ще трябва нов линк, за да го видиш пак.')) { await B.leaveProject(pid); go('#/'); } }}>${I.out()} Напусни проекта</button>` : null}
             ${B.cloud && !pub ? html`<button onClick=${() => { flush(); B.signOut(); go('#/'); }}>${I.out()} Изход</button>` : null}
@@ -378,6 +379,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
     ${modal === 'addroom' ? html`<${AddRoomModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${addRoomAt} onImport=${() => setModal('import')}/>` : null}
     ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
     ${modal === 'receipt' ? html`<${ReceiptModal} doc=${doc} mut=${mut} pid=${pid} room=${room} onClose=${() => setModal(null)}/>` : null}
+    ${modal === 'palette' ? html`<${PaletteModal} onClose=${() => setModal(null)} save=${!pub}/>` : null}
     ${modal === 'share' ? html`<${ShareModal} pid=${pid} doc=${doc} onClose=${() => setModal(null)}/>` : null}
     ${modal === 'settings' ? html`<${SettingsModal} doc=${doc} mut=${mut} isOwner=${meta.role === 'owner'} onDelete=${async () => { await B.deleteProject(pid); pending.current = null; go('#/'); }} onClose=${() => setModal(null)}/>` : null}
   </div>`;
@@ -396,7 +398,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611291309').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611291320').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
@@ -430,4 +432,14 @@ function View3D({ doc, room, all, onPick }) {
     <div class=${'hint' + (walk ? ' desk-only' : '')}>${walk ? 'Ходи с W A S D или стрелките, гледай с влачене. На телефон: джойстик долу вляво.' : (all ? 'Натисни стая, за да влезеш в нея. ' : '') + 'Върти с мишка или пръст. Колелцето или два пръста приближават.'}</div>
     ${walk ? html`<div class="joy noprint" ref=${joyRef} onPointerDown=${(e) => { joyP.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove=${joyMove} onPointerUp=${joyEnd} onPointerCancel=${joyEnd}>
       <i style=${`transform:translate(${knob[0] * 34}px,${knob[1] * 34}px)`}></i></div>` : null}`;
+}
+
+// Избор на цветова схема: веднага се вижда, пази се в браузъра и в акаунта
+export function PaletteModal({ onClose, save }) {
+  const [cur, setCur] = useState(getPalette());
+  return html`<${Modal} title="Цветова схема" onClose=${onClose} footer=${html`<button class="btn pri" onClick=${onClose}>Готово</button>`}>
+    <div class="pal-g">${PALETTES.map(([k, n, a, b]) => html`<button class=${'pal' + (cur === k ? ' on' : '')} onClick=${() => { setCur(k); setPalette(k, save); }} aria-pressed=${cur === k}>
+      <span class="pal-sw"><i style=${`background:${a}`}></i><i style=${`background:${b}`}></i></span><b>${n}</b>${cur === k ? I.check() : null}</button>`)}</div>
+    <span class="mu" style="font-size:12.5px">Сменят се само цветовете. Светлата или тъмната тема се избира отделно от менюто.</span>
+  <//>`;
 }

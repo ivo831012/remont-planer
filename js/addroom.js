@@ -1,8 +1,8 @@
 // Нова стая след като вече има стаи: размери и до коя стая да застане (в общия план).
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn } from './ui.js?v=2611291309';
-import { newRoom } from './model.js?v=2611291309';
-import { layoutRooms } from './overview.js?v=2611291309';
+import { Modal, NumIn } from './ui.js?v=2611291320';
+import { newRoom } from './model.js?v=2611291320';
+import { layoutRooms } from './overview.js?v=2611291320';
 
 const T = 14;
 const SIDES = [['e', 'вдясно'], ['w', 'вляво'], ['n', 'отгоре'], ['s', 'отдолу']];

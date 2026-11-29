@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611291309';
-import { uid } from './model.js?v=2611291309';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611291320';
+import { uid } from './model.js?v=2611291320';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
@@ -37,6 +37,7 @@ export async function signUp(email, password, name) {
   return !d.session; // true = трябва потвърждение по имейл
 }
 export async function resetPassword(email) { chk(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname + '#/new-password' })); }
+export async function savePrefs(prefs) { if (!cloud) return; chk(await sb.auth.updateUser({ data: prefs })); }
 export async function setPassword(password) { chk(await sb.auth.updateUser({ password })); }
 export async function signOut() { if (cloud) await sb.auth.signOut(); }
 

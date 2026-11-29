@@ -1,16 +1,26 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291309';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611291309';
-import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611291309';
-import { OfferPage } from './offers.js?v=2611291309';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611291309';
-import { Workspace } from './workspace.js?v=2611291309';
+import * as B from './backend.js?v=2611291320';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611291320';
+import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611291320';
+import { OfferPage } from './offers.js?v=2611291320';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611291320';
+import { Workspace, PaletteModal } from './workspace.js?v=2611291320';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
-export const PALETTE = ''; // цветова схема по подразбиране (css/palettes.css); '' = сегашната зелена
-try { const pl = localStorage.getItem('rp.palette') || PALETTE; if (pl) document.documentElement.dataset.palette = pl; } catch {}
+// Цветови схеми (css/palettes.css). 'zelena' е първоначалната зелена (без атрибут).
+export const PALETTES = [['grafit', 'Графит и мед', '#B0602F', '#1E1C1A'], ['nosht', 'Нощно синьо', '#2A4F86', '#152238'], ['teracota', 'Теракота и пясък', '#A84E2C', '#F5EFE7'],
+  ['indigo', 'Индиго', '#4F46E5', '#1B1A3A'], ['izumrud', 'Изумруд и злато', '#0E5A4A', '#C9A44E'], ['zelena', 'Класическо зелено', '#2C6A4D', '#E1EFE6']];
+export const PALETTE = 'grafit'; // по подразбиране
+const applyPalette = (k) => {
+  if (!PALETTES.some((p) => p[0] === k)) k = PALETTE;
+  if (k === 'zelena') delete document.documentElement.dataset.palette; else document.documentElement.dataset.palette = k;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = PALETTES.find((p) => p[0] === k)[2];
+};
+export function getPalette() { try { return localStorage.getItem('rp.palette') || PALETTE; } catch { return PALETTE; } }
+export function setPalette(k, save = true) { applyPalette(k); try { localStorage.setItem('rp.palette', k); } catch {} if (save) B.savePrefs({ palette: k }).catch(() => {}); }
+applyPalette(getPalette());
 export function toggleTheme() {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const n = cur === 'dark' ? 'light' : 'dark';
@@ -93,6 +103,7 @@ function Projects({ user }) {
       const id = await B.createProject(doc); go('#/p/' + id);
     } catch (e) { toast(e.message); setBusy(false); }
   };
+  const [palOpen, setPalOpen] = useState(false);
   const mine = (list || []).filter((p) => p.role === 'owner'), shared = (list || []).filter((p) => p.role !== 'owner');
   const card = (p) => html`<button class="pcard" onClick=${() => go('#/p/' + p.id)}>
     <b>${p.name}</b>
@@ -101,7 +112,9 @@ function Projects({ user }) {
   </button>`;
   return html`<div class="projs">
     <div class="projs-top"><div class="brand grow"><span class="brand-mark">${I.logo()}</span>Планер за ремонти</div>
+      <button class="btn ghost icon" onClick=${() => setPalOpen(true)} aria-label="Цветова схема" title="Цветова схема">${I.palette()}</button>
       <button class="btn ghost icon" onClick=${toggleTheme} aria-label="Светла или тъмна тема">${I.moon()}</button>
+      ${palOpen ? html`<${PaletteModal} onClose=${() => setPalOpen(false)} save=${true}/>` : null}
       ${B.cloud ? html`<span class="mu" style="font-size:13px">${user.email}</span><button class="btn ghost sm" onClick=${() => B.signOut()}>${I.out()} Изход</button>` : null}
     </div>
     <h1>Твоите проекти</h1>
@@ -205,6 +218,8 @@ function App() {
   const hash = useHash();
   const [user, setUser] = useState(undefined);
   useEffect(() => { B.getUser().then(setUser); B.onAuth((u) => setUser(u || null)); }, []);
+  // схемата, избрана в акаунта, важи на всяко устройство
+  useEffect(() => { const pl = user && user.user_metadata && user.user_metadata.palette; if (pl && pl !== getPalette()) setPalette(pl, false); }, [user]);
   // запомни линк за присъединяване, докато човекът влезе
   const jm = hash.match(/^#\/join\/([\w-]+)/);
   if (jm) { try { sessionStorage.setItem('rp.join', jm[1]); } catch {} }

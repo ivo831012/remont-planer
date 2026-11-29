@@ -1,8 +1,8 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611291309';
-import { num, polyArea, inPoly } from './model.js?v=2611291309';
-import * as B from './backend.js?v=2611291309';
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611291320';
+import { num, polyArea, inPoly } from './model.js?v=2611291320';
+import * as B from './backend.js?v=2611291320';
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');
@@ -197,7 +197,7 @@ export function ImportModal({ onClose, onAdd }) {
   const readText = async (c, regs) => {
     setOcr('busy');
     try {
-      const { ocrCanvas } = await import('./receipt.js?v=2611291309');
+      const { ocrCanvas } = await import('./receipt.js?v=2611291320');
       const res = matchPlanText(await ocrCanvas(c), regs);
       setRooms((rs) => rs.map((r) => {
         const o = res.rooms[r.id]; if (!o) return r; let n = r;
