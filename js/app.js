@@ -1,14 +1,16 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291254';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611291254';
-import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611291254';
-import { OfferPage } from './offers.js?v=2611291254';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611291254';
-import { Workspace } from './workspace.js?v=2611291254';
+import * as B from './backend.js?v=2611291309';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611291309';
+import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611291309';
+import { OfferPage } from './offers.js?v=2611291309';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611291309';
+import { Workspace } from './workspace.js?v=2611291309';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+export const PALETTE = ''; // цветова схема по подразбиране (css/palettes.css); '' = сегашната зелена
+try { const pl = localStorage.getItem('rp.palette') || PALETTE; if (pl) document.documentElement.dataset.palette = pl; } catch {}
 export function toggleTheme() {
   const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   const n = cur === 'dark' ? 'light' : 'dark';

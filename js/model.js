@@ -3,8 +3,8 @@
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 export const CATS = [
-  { id: 'furniture', name: 'Мебели', color: '#2C6A4D' },
-  { id: 'appliance', name: 'Уреди', color: '#8FC1A5' },
+  { id: 'furniture', name: 'Мебели', color: 'var(--c1, #2C6A4D)' },
+  { id: 'appliance', name: 'Уреди', color: 'var(--c2, #8FC1A5)' },
   { id: 'material', name: 'Материали', color: '#C9A15B' },
   { id: 'joinery', name: 'Дограма и врати', color: '#5E8FB0' },
   { id: 'work', name: 'Труд', color: '#8A7FB0' },

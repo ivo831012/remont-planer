@@ -1,8 +1,8 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611291254';
-import { num, polyArea, inPoly } from './model.js?v=2611291254';
-import * as B from './backend.js?v=2611291254';
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611291309';
+import { num, polyArea, inPoly } from './model.js?v=2611291309';
+import * as B from './backend.js?v=2611291309';
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');
@@ -153,6 +153,7 @@ export function matchPlanText(lines, rooms) {
   return { rooms: out, scale, found: ks.length };
 }
 
+const AI = false; // платеното AI разчитане е скрито (Иво не иска платени части)
 const NAMES = ['Хол', 'Кухня', 'Спалня', 'Детска', 'Баня', 'Тоалетна', 'Коридор', 'Антре', 'Тераса', 'Килер', 'Кабинет'];
 
 export function ImportModal({ onClose, onAdd }) {
@@ -187,7 +188,7 @@ export function ImportModal({ onClose, onAdd }) {
       const a = skewAngle(c);
       setOrig(c); setAngle(a); setScale(null);
       const rc = rotateCanvas(c, a), regs = apply(rc, close);
-      if (!regs.length) { setMode('draw'); toast('Не открих стаи автоматично. Начертай ги или пробвай „Разчети с AI“.', 4500); }
+      if (!regs.length) { setMode('draw'); toast('Не открих стаи автоматично. Начертай ги с „+ Начертай“.', 4500); }
       else readText(rc, regs);
     } catch (e) { toast(e.message || 'Файлът не може да се отвори.'); }
     setBusy(false);
@@ -196,7 +197,7 @@ export function ImportModal({ onClose, onAdd }) {
   const readText = async (c, regs) => {
     setOcr('busy');
     try {
-      const { ocrCanvas } = await import('./receipt.js?v=2611291254');
+      const { ocrCanvas } = await import('./receipt.js?v=2611291309');
       const res = matchPlanText(await ocrCanvas(c), regs);
       setRooms((rs) => rs.map((r) => {
         const o = res.rooms[r.id]; if (!o) return r; let n = r;
@@ -367,7 +368,7 @@ export function ImportModal({ onClose, onAdd }) {
         </svg>
       </div>
       <div class="imp-list">
-        ${B.cloud ? html`<button class="btn pri" onClick=${runAI} disabled=${aiBusy}>${aiBusy ? 'Разчитам… (до минута)' : html`${I.sparkles()} Разчети с AI (имена и размери)`}</button>` : null}
+        ${AI && B.cloud ? html`<button class="btn pri" onClick=${runAI} disabled=${aiBusy}>${aiBusy ? 'Разчитам… (до минута)' : html`${I.sparkles()} Разчети с AI (имена и размери)`}</button>` : null}
         ${ocr ? html`<div class=${'box' + (ocr === 'busy' ? '' : ' ocr-ok')} style="font-size:12.5px">${ocr === 'busy' ? html`<span class="mu">${I.search()} Чета имената и площите от плана…</span>` : ocr}</div>` : null}
         <div class="box">
           <div class="box-h">1. Мащаб</div>

@@ -1,9 +1,9 @@
 // Сканиране на касови бележки: разпознаване на текста в браузъра (Tesseract.js, без ключове и без сървър),
 // разчитане на редовете с цени и свързване с позициите от проекта.
 import { html, useState } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291254';
-import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611291254';
-import { I, Modal, toast, NumIn } from './ui.js?v=2611291254';
+import * as B from './backend.js?v=2611291309';
+import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611291309';
+import { I, Modal, toast, NumIn } from './ui.js?v=2611291309';
 
 const OCR = new URL('../vendor/ocr/', import.meta.url).href;
 let workerP = null;

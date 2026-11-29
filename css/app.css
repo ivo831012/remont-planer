@@ -285,8 +285,8 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .imp{display:grid;grid-template-columns:1fr 300px;gap:16px;min-height:0}
 .imp-c{position:relative;background:var(--sf2);border-radius:12px;overflow:hidden;min-height:320px;max-height:62vh;touch-action:none}
 .imp-c canvas,.imp-c svg{position:absolute;left:0;top:0}
-.imp-c svg .room{fill:rgba(44,106,77,.18);stroke:var(--ac);stroke-width:2;cursor:pointer}
-.imp-c svg .room.on{fill:rgba(44,106,77,.35);stroke-width:3}
+.imp-c svg .room{fill:var(--ac-fill,rgba(44,106,77,.18));stroke:var(--ac);stroke-width:2;cursor:pointer}
+.imp-c svg .room.on{fill:var(--ac-fill2,var(--ac-sh2,rgba(44,106,77,.35)));stroke-width:3}
 .imp-c svg .room.off{fill:rgba(120,120,120,.08);stroke:var(--mu);stroke-dasharray:5 4}
 .imp-c svg .room.mrg{fill:rgba(201,161,91,.45);stroke:#C9A15B;stroke-width:3}
 .imp-c svg line.cal{stroke:var(--bad);stroke-width:3}
@@ -494,8 +494,8 @@ svg.ico{width:17px;height:17px;flex:none}
 .btn:hover:not(:disabled){background:var(--sf);border-color:var(--mu);transform:translateY(-1px);box-shadow:var(--lift)}
 .btn:active:not(:disabled){transform:translateY(0) scale(.97);box-shadow:none;background:var(--sf2)}
 .btn:focus-visible,.chip:focus-visible,.tab:focus-visible,.navb:focus-visible{outline:none;box-shadow:0 0 0 3px var(--ac-bg),0 0 0 1px var(--ac)}
-.btn.pri{background:var(--grad);border-color:transparent;color:var(--onac);box-shadow:0 1px 2px rgba(20,30,24,.15),0 4px 14px rgba(44,106,77,.25),inset 0 1px 0 rgba(255,255,255,.18)}
-.btn.pri:hover:not(:disabled){background:var(--grad);border-color:transparent;box-shadow:0 6px 20px rgba(44,106,77,.35),inset 0 1px 0 rgba(255,255,255,.18)}
+.btn.pri{background:var(--grad);border-color:transparent;color:var(--onac);box-shadow:0 1px 2px rgba(20,30,24,.15),0 4px 14px var(--ac-sh,rgba(44,106,77,.25)),inset 0 1px 0 rgba(255,255,255,.18)}
+.btn.pri:hover:not(:disabled){background:var(--grad);border-color:transparent;box-shadow:0 6px 20px var(--ac-sh2,rgba(44,106,77,.35)),inset 0 1px 0 rgba(255,255,255,.18)}
 .btn.pri:active:not(:disabled){background:var(--ac2);box-shadow:none}
 .btn.ghost{box-shadow:none}
 .btn.ghost:hover:not(:disabled){background:var(--sf2);border-color:transparent;box-shadow:none;transform:none}
@@ -514,7 +514,7 @@ svg.ico{width:17px;height:17px;flex:none}
 .tl.lg{width:42px;height:42px;border-radius:12px}.tl.lg svg.ico{width:21px;height:21px}
 
 /* ===== Раздели ===== */
-.logo-b{width:38px;height:38px;border-radius:11px;border:0;cursor:pointer;display:grid;place-items:center;color:#fff;background:linear-gradient(145deg,#3a8462,#1f4d38);box-shadow:0 2px 8px rgba(31,77,56,.35),inset 0 1px 0 rgba(255,255,255,.2);flex:none;transition:transform .12s}
+.logo-b{width:38px;height:38px;border-radius:11px;border:0;cursor:pointer;display:grid;place-items:center;color:#fff;background:var(--logo,linear-gradient(145deg,#3a8462,#1f4d38));box-shadow:0 2px 8px var(--ac-sh2,rgba(31,77,56,.35)),inset 0 1px 0 rgba(255,255,255,.2);flex:none;transition:transform .12s}
 .logo-b:hover{transform:translateY(-1px)}.logo-b:active{transform:scale(.96)}
 .logo-b svg.ico{width:19px;height:19px}
 .top{gap:12px}
@@ -604,7 +604,7 @@ svg.ico{width:17px;height:17px;flex:none}
   .stage-sub .mu{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .bnav{grid-template-columns:repeat(5,1fr);align-items:end}
   .bnav-add{display:grid;place-items:center;align-self:center}
-  .bnav-add .addbtn{width:50px;height:50px;border-radius:15px;padding:0;margin-top:-22px;box-shadow:0 6px 16px rgba(44,106,77,.4),inset 0 1px 0 rgba(255,255,255,.2)}
+  .bnav-add .addbtn{width:50px;height:50px;border-radius:15px;padding:0;margin-top:-22px;box-shadow:0 6px 16px var(--ac-sh2,rgba(44,106,77,.4)),inset 0 1px 0 rgba(255,255,255,.2)}
   .bnav-add .addbtn svg.ico{width:24px;height:24px;stroke-width:2.2}
   .bnav-add .lbl{display:none}
   .bnav-add .addmenu{position:fixed;left:10px;right:10px;bottom:76px;top:auto;width:auto;max-height:70dvh}

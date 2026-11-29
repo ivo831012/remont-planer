@@ -1,22 +1,22 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291254';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611291254';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611291254';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611291254';
-import { CalcModal } from './matcalc.js?v=2611291254';
-import { AddRoomModal } from './addroom.js?v=2611291254';
-import { fitRooms } from './fitrooms.js?v=2611291254';
-import { layoutRooms } from './overview.js?v=2611291254';
-import { Plan2D } from './plan2d.js?v=2611291254';
-import { ImportModal } from './importplan.js?v=2611291254';
-import { KitchenModal } from './kitchen.js?v=2611291254';
-import { Overview } from './overview.js?v=2611291254';
-import { BudgetModal } from './budget.js?v=2611291254';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611291254';
-import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611291254';
-import { ReceiptModal } from './receipt.js?v=2611291254';
-import { go, toggleTheme, roleName } from './app.js?v=2611291254';
+import * as B from './backend.js?v=2611291309';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611291309';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611291309';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611291309';
+import { CalcModal } from './matcalc.js?v=2611291309';
+import { AddRoomModal } from './addroom.js?v=2611291309';
+import { fitRooms } from './fitrooms.js?v=2611291309';
+import { layoutRooms } from './overview.js?v=2611291309';
+import { Plan2D } from './plan2d.js?v=2611291309';
+import { ImportModal } from './importplan.js?v=2611291309';
+import { KitchenModal } from './kitchen.js?v=2611291309';
+import { Overview } from './overview.js?v=2611291309';
+import { BudgetModal } from './budget.js?v=2611291309';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611291309';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611291309';
+import { ReceiptModal } from './receipt.js?v=2611291309';
+import { go, toggleTheme, roleName } from './app.js?v=2611291309';
 
 export function Workspace({ pid, user, pub }) { // pub: код от линк само за разглеждане (без акаунт)
   const [doc, setDoc0] = useState(null);
@@ -396,7 +396,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611291254').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611291309').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

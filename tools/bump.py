@@ -11,5 +11,6 @@ for f in (root / 'js').glob('*.js'):
 h = root / 'index.html'; s = h.read_text()
 s = re.sub(r'js/app\.js(?:\?v=\w+)?', f'js/app.js?v={v}', s)
 s = re.sub(r'css/app\.css(?:\?v=\w+)?', f'css/app.css?v={v}', s)
+s = re.sub(r'css/palettes\.css(?:\?v=\w+)?', f'css/palettes.css?v={v}', s)
 h.write_text(s)
 print('version', v)
