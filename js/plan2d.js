@@ -1,11 +1,11 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall } from './model.js?v=2611290002';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290002';
-import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290002';
-import { layoutRooms, seg } from './overview.js?v=2611290002';
-import { imageColor } from './imgcolor.js?v=2611290002';
-import { I, NumIn } from './ui.js?v=2611290002';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall, PTS, ptType, pointCount } from './model.js?v=2611290005';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290005';
+import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290005';
+import { layoutRooms, seg } from './overview.js?v=2611290005';
+import { imageColor } from './imgcolor.js?v=2611290005';
+import { I, NumIn } from './ui.js?v=2611290005';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -45,7 +45,7 @@ const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
 function rectPoly(W, t0, t1, s0, s1) { return pts([P(W, t0, s0), P(W, t1, s0), P(W, t1, s1), P(W, t0, s1)]); }
 
-export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged, onRotate, onWall, onDelete, onDetails, shapeEdit, onShapeEdit, onShape, onOpenRoom, onMoveRooms }) {
+export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening, readOnly, flagged, onRotate, onWall, onDelete, onDetails, shapeEdit, onShapeEdit, onShape, onOpenRoom, onMoveRooms, onPoints }) {
   const [mv, setMv] = useState(null); // местене на цялата стая спрямо съседните: {dx, dy}
   const [tmp, setTmp] = useState(null); // временната форма, докато се влачи
   const [ssel, setSsel] = useState(null); // {t:'v'|'w', k}
@@ -56,6 +56,13 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const [vb, setVb] = useState(null);
   const [pxPerCm, setPx] = useState(1);
   const [drag, setDrag] = useState(null); // {id, x, y}
+  const [pmode, setPmode] = useState(false); // слой „Ел. и ВиК“
+  const [tool, setTool] = useState('socket');
+  const [psel, setPsel] = useState(null);
+  useEffect(() => { setPsel(null); }, [room.id]);
+  // най-близката стена до точка: {W, t, s}
+  const nearW = (x, y) => { let b = null; for (const W of roomWalls(room)) { const t = Math.max(0, Math.min(W.len, (x - W.o[0]) * W.a[0] + (y - W.o[1]) * W.a[1])), q = [W.o[0] + W.a[0] * t, W.o[1] + W.a[1] * t], s = Math.hypot(x - q[0], y - q[1]); if (!b || s < b.s) b = { W, t, s }; } return b; };
+  const snapPt = (type, x, y) => { const pt = ptType(type); if (!pt.wall) return [Math.round(x), Math.round(y)]; const b = nearW(x, y); if (!b || b.s > 70) return [Math.round(x), Math.round(y)]; const q = P(b.W, b.t, 7); return [Math.round(q[0]), Math.round(q[1])]; };
   const pointers = useRef(new Map());
   const gesture = useRef(null);
 
@@ -126,6 +133,11 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     const f = footprint(it);
     gesture.current = { type: 'rot', id: it.id, cx: (Number(it.x) || 0) + f.w / 2, cy: (Number(it.y) || 0) + f.d / 2, e: eff(it), moved: false };
   };
+  const onDownPt = (e, q) => {
+    if (!pmode) return; e.stopPropagation(); setPsel(q.id); if (readOnly) return;
+    svgRef.current.setPointerCapture(e.pointerId); const [x, y] = toCm(e);
+    gesture.current = { type: 'pt', id: q.id, ptype: q.type, sx: x, sy: y, ox: q.x, oy: q.y, moved: false };
+  };
   const onDownOpening = (e, kind, op) => {
     e.stopPropagation(); if (edit) return;
     onSelect('o:' + op.id);
@@ -171,6 +183,10 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       let best = null; for (const f of nWalls) { const e2 = { ...W0, A: [W0.o[0] + W0.n[0] * sh, W0.o[1] + W0.n[1] * sh], B: [W0.o[0] + W0.a[0] * W0.len + W0.n[0] * sh, W0.o[1] + W0.a[1] * W0.len + W0.n[1] * sh], out: ow }; const fc = facing(e2, f, 15); if (fc && Math.abs(fc.gap - TW) < 14 && (!best || Math.abs(fc.gap - TW) < Math.abs(best))) best = fc.gap - TW; }
       if (best != null && !g.linked) sh = Math.round(sh - best); g.snap = best != null;
       g.sh = sh; g.P = moveWall(g.P0, g.i, g.n, sh); setTmp(g.P); return; }
+    if (g.type === 'pt') {
+      const [x, y] = toCm(e); if (Math.abs(x - g.sx) + Math.abs(y - g.sy) > 2) g.moved = true;
+      const [px, py] = snapPt(g.ptype, g.ox + x - g.sx, g.oy + y - g.sy); setDrag({ id: g.id, px, py }); return;
+    }
     if (g.type === 'rot') {
       const [x, y] = toCm(e); let a = (Math.atan2(x - g.cx, -(y - g.cy)) * 180) / Math.PI;
       // залепва на всеки 15° и успоредно на стените (и на косите)
@@ -229,6 +245,11 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       });
       if (lk && lk.length) setTimeout(() => {}, 0); }
     if (g.type === 'vtx' || g.type === 'wallmv') { setTimeout(() => setTmp(null), 0); }
+    if (g.type === 'pt' && g.moved && drag && drag.px != null) { const d0 = drag; onPoints((r) => { const q = (r.points || []).find((z) => z.id === g.id); if (q) { q.x = d0.px; q.y = d0.py; } }); }
+    if (g.type === 'pan' && !g.moved && pmode) { setDrag(null);
+      if (readOnly) { setPsel(null); return; }
+      const [x, y] = toCm(e), [px, py] = snapPt(tool, x, y), id = 'pt' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      onPoints((r) => { r.points = r.points || []; r.points.push({ id, type: tool, x: px, y: py, h: ptType(tool).h }); }); setPsel(id); return; }
     if (g.type === 'pan' && !g.moved) { if (edit) setSsel(null); else onSelect('room'); }
     setDrag(null);
   };
@@ -313,7 +334,8 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
 
   const dimY = -T - 42, dimX = -T - 42;
   const selItem = items.find((i) => i.id === selId);
-  return html`<svg class=${'plan' + (edit ? ' editing' : '')} ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+  const selPt = pmode && psel ? (room.points || []).find((q) => q.id === psel) : null;
+  return html`<svg class=${'plan' + (edit ? ' editing' : '') + (pmode ? ' ptmode' : '')} ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onUp} role="img" aria-label=${`План на ${room.name}`}>
     ${nbrs.map((o) => { const q = lay[o.id], P0 = pts(roomPoly(o)), fs2 = fs * 1.05;
       const its = doc.items.filter((i) => i.roomId === o.id && i.placed && i.cat !== 'material' && i.cat !== 'work' && !isMounted(i));
@@ -346,6 +368,10 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     ${fin.walls ? html`<polygon class="wfin" points=${poly} clip-path=${`url(#clip-${room.id})`} stroke=${colOf(fin.walls)}><title>Стени: ${fin.walls.name}</title></polygon>` : null}
     ${openings}
     ${furn}
+    ${(room.points || []).length || pmode ? html`<g class=${'pts' + (pmode ? ' on' : '')}>${(room.points || []).map((q0) => {
+      const q = drag && drag.id === q0.id && drag.px != null ? { ...q0, x: drag.px, y: drag.py } : q0, t = ptType(q.type), r0 = fs * 1.05;
+      return html`<g class=${'pt ' + t.g + (psel === q.id && pmode ? ' sel' : '')} transform=${`translate(${q.x},${q.y})`} onPointerDown=${(e) => onDownPt(e, q0)}><title>${t.name}${t.h || q.h ? `, ${q.h} см от пода` : ''}</title>
+        <circle r=${r0} vector-effect="non-scaling-stroke"/><text font-size=${fs * (t.sym.length > 1 ? 0.62 : 0.85)}>${t.sym}</text></g>`; })}</g>` : null}
     <g style=${edit ? 'display:none' : ''}>
       <line class="dimline" x1="0" y1=${dimY} x2=${room.w} y2=${dimY} vector-effect="non-scaling-stroke"/>
       <line class="dimline" x1="0" y1=${dimY - 8} x2="0" y2=${dimY + 8} vector-effect="non-scaling-stroke"/>
@@ -375,7 +401,15 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     <button class="btn sm pri" onClick=${() => onShapeEdit(false)}>Готово</button>
   </div>
   <div class="shape-hint noprint">Влачи кръгчетата (ъглите) или самите стени. Влачи пода, за да наместиш цялата стая спрямо съседните (залепва за стените им). „+“ добавя ъгъл. Цъкни на дължина, за да я въведеш точно. Мебелите остават на място.</div>`; })() : null}
-  ${selItem && !readOnly && !edit ? html`<div class="itbar noprint">
+  ${!edit && onPoints ? html`<button class=${'btn sm ptbtn noprint' + (pmode ? ' pri' : '')} onClick=${() => { setPmode(!pmode); setPsel(null); if (!pmode) onSelect(null); }}>${pmode ? 'Готово' : '⚡ Ел. и ВиК'}</button>` : null}
+  ${pmode && !edit ? html`<div class="ptbar noprint">
+    ${!readOnly ? html`<div class="pt-tools">${PTS.map((t) => html`<button class=${'pt-tool ' + t.g + (tool === t.id ? ' on' : '')} onClick=${() => setTool(t.id)} title=${t.name}><i>${t.sym}</i><span>${t.name}</span></button>`)}</div>` : null}
+    <div class="pt-info">${selPt ? html`<b>${ptType(selPt.type).name}</b>
+        ${ptType(selPt.type).h || selPt.h ? html`<label class="pt-h">на <${NumIn} value=${selPt.h} min=${0} disabled=${readOnly} suf="см" onChange=${(v) => onPoints((r) => { const q = r.points.find((z) => z.id === selPt.id); if (q) q.h = v; })}/> от пода</label>` : html`<span class="mu">на тавана</span>`}
+        ${!readOnly ? html`<button class="btn sm icon danger" title="Махни точката" onClick=${() => { onPoints((r) => { r.points = r.points.filter((z) => z.id !== selPt.id); }); setPsel(null); }}>${I.trash()}</button>` : null}`
+      : html`<span class="mu">${readOnly ? '' : 'Избери вид и натисни на плана. Контактите, ключовете и водата залепват за стената. '}Ел.: ${pointCount(room, 'el')} · ВиК: ${pointCount(room, 'vik')} точки</span>`}</div>
+  </div>` : null}
+  ${selItem && !readOnly && !edit && !pmode ? html`<div class="itbar noprint">
     <button class="btn sm" onClick=${() => onRotate(selItem.id)} title="Завърти на 90° (клавиш R)">${I.rot()} Завърти</button>
     <button class="btn sm" onClick=${() => onWall(selItem.id, 'near')} title="Гърбом към най-близката стена, успоредно на нея (и при коса стена)">⇥ До стената</button>
     <span class="itbar-l">До стена:</span>

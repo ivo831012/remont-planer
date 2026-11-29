@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL } from './model.js?v=2611290002';
-import { foreignOps } from './fitrooms.js?v=2611290002';
-import { layoutRooms } from './overview.js?v=2611290002';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290002';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290005';
+import { foreignOps } from './fitrooms.js?v=2611290005';
+import { layoutRooms } from './overview.js?v=2611290005';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290005';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
@@ -245,6 +245,22 @@ export function mount3D(el, doc, room, opts = {}) {
       for (const rw of room.roofWins || []) {
         const a = Number(rw.off) || 0, b = a + (Number(rw.width) || 78), c = Number(rw.at) || 0, d = Math.min(run, c + (Number(rw.len) || 118));
         quad(pt(a, c, 1), pt(b, c, 1), pt(b, d, 1), pt(a, d, 1), new THREE.MeshStandardMaterial({ color: 0x8fb8d8, emissive: 0x3d6a8a, emissiveIntensity: 0.4, side: THREE.DoubleSide, transparent: !walk, opacity: walk ? 0.9 : 0.8 }));
+      }
+    }
+    // ел. и ВиК точки: табелки на стената, лампи на тавана, тръбички за водата
+    if ((room.points || []).length) {
+      const plate = new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.4 }), lampM = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xffe2b0, emissiveIntensity: 0.6, roughness: 0.3 });
+      const pipe = { cold: new THREE.MeshStandardMaterial({ color: 0x3d7fc4, roughness: 0.3, metalness: 0.5 }), hot: new THREE.MeshStandardMaterial({ color: 0xc4463d, roughness: 0.3, metalness: 0.5 }), drain: new THREE.MeshStandardMaterial({ color: 0x9a9fa3, roughness: 0.5 }) };
+      const walls = roomWalls(room);
+      for (const q of room.points) {
+        const t = ptType(q.type);
+        if (!t.wall) { const m = new THREE.Mesh(new THREE.CylinderGeometry(14, 10, 6, 24), lampM); m.position.set(q.x, Math.min(H, ceilAt(room, q.x, q.y)) - 3, q.y); group.add(m); continue; }
+        let b = null; for (const W of walls) { const tt = Math.max(0, Math.min(W.len, (q.x - W.o[0]) * W.a[0] + (q.y - W.o[1]) * W.a[1])); const s0 = Math.hypot(q.x - W.o[0] - W.a[0] * tt, q.y - W.o[1] - W.a[1] * tt); if (!b || s0 < b.s) b = { W, tt, s: s0 }; }
+        const W = b.W, h = Number(q.h) || t.h;
+        const m = t.g === 'vik' ? new THREE.Mesh(new THREE.CylinderGeometry(t.id === 'drain' ? 3.5 : 1.6, t.id === 'drain' ? 3.5 : 1.6, 8, 14), pipe[t.id] || pipe.drain) : new THREE.Mesh(new THREE.BoxGeometry(t.id === 'double' ? 15 : 8.5, 8.5, 1.2), plate);
+        if (t.g === 'vik') m.rotation.x = Math.PI / 2;
+        const g2 = new THREE.Group(); g2.add(m); m.position.z = t.g === 'vik' ? 4 : 0.6;
+        g2.position.set(W.o[0] + W.a[0] * b.tt, h, W.o[1] + W.a[1] * b.tt); g2.rotation.y = -Math.atan2(W.n[1], W.n[0]) + Math.PI / 2; group.add(g2);
       }
     }
     const placed = doc.items.filter((i) => i.roomId === room.id && i.placed && i.cat !== 'material' && i.cat !== 'work');

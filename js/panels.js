@@ -1,18 +1,18 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290002';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290002';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290002';
-import { parseDims, parsePrice } from './model.js?v=2611290002';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290002';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290002';
-import { roleName } from './app.js?v=2611290002';
-import { sharedWall } from './fitrooms.js?v=2611290002';
-import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611290002';
-import { Stages, StageSelect } from './stages.js?v=2611290002';
-import { calcText } from './matcalc.js?v=2611290002';
-import { ShopSearch } from './shopsearch.js?v=2611290002';
-import { printShopping, printForCrew } from './printout.js?v=2611290002';
+import * as B from './backend.js?v=2611290005';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290005';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290005';
+import { parseDims, parsePrice } from './model.js?v=2611290005';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290005';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290005';
+import { roleName } from './app.js?v=2611290005';
+import { sharedWall } from './fitrooms.js?v=2611290005';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290005';
+import { Stages, StageSelect } from './stages.js?v=2611290005';
+import { calcText } from './matcalc.js?v=2611290005';
+import { ShopSearch } from './shopsearch.js?v=2611290005';
+import { printShopping, printForCrew } from './printout.js?v=2611290005';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -246,6 +246,13 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
     <button class="btn" style="justify-self:start" onClick=${() => printForCrew(doc, [room])} title="Чертеж с размерите, вратите, прозорците и материалите, без цени">🖨 Отпечатай за майстора</button>
+    ${(room.points || []).length ? html`<div class="box"><div class="box-h">⚡ Ел. и ВиК точки</div>
+      <span class="mu" style="font-size:12.5px">${PTS.filter((t) => room.points.some((q) => q.type === t.id)).map((t) => `${t.name}: ${room.points.filter((q) => q.type === t.id).length}`).join(' · ')}</span>
+      ${canEdit && !hp ? html`<div class="row" style="gap:6px;flex-wrap:wrap">
+        ${pointCount(room, 'el') && !doc.items.some((i) => i.roomId === room.id && i.qtyAuto === 'el') ? html`<button class="btn sm" onClick=${() => mut((d) => { d.items.push(newItem({ roomId: room.id, cat: 'work', name: 'Ел. точки · ' + room.name, unit: 'бр', qtyAuto: 'el', price: 30, placed: false, days: 0 })); })}>${I.plus()} Ел. точките в разходите</button>` : null}
+        ${pointCount(room, 'vik') && !doc.items.some((i) => i.roomId === room.id && i.qtyAuto === 'vik') ? html`<button class="btn sm" onClick=${() => mut((d) => { d.items.push(newItem({ roomId: room.id, cat: 'work', name: 'ВиК точки · ' + room.name, unit: 'бр', qtyAuto: 'vik', price: 60, placed: false, days: 0 })); })}>${I.plus()} ВиК точките в разходите</button>` : null}
+      </div>` : null}
+    </div>` : null}
     <${TerraceBox} doc=${doc} room=${room} patchRoom=${patchRoom} mut=${mut} dis=${dis} canEdit=${canEdit} m=${m} hp=${hp}/>
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>

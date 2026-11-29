@@ -1,7 +1,7 @@
 // Калкулатор на материали: колко пакета/кофи/торби трябват за стаята, с фира, и добавяне като разход.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn } from './ui.js?v=2611290002';
-import { MATS, SURFS, calcNeed, surfBase, money, num } from './model.js?v=2611290002';
+import { Modal, NumIn } from './ui.js?v=2611290005';
+import { MATS, SURFS, calcNeed, surfBase, money, num } from './model.js?v=2611290005';
 
 const fmt = (v) => num(Math.round(v * 10) / 10, 1);
 const AMT = { area: 'м²', paint: 'л', mix: 'кг', len: 'м' };

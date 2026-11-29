@@ -1,6 +1,6 @@
 // Редакция на формата на стая след като е добавена (от скица или ръчно): ъгли, стени, точни дължини.
 // Всичко работи върху room.poly; мебелите и вратите остават на мястото си в реалността.
-import { roomPoly, roomWalls } from './model.js?v=2611290002';
+import { roomPoly, roomWalls } from './model.js?v=2611290005';
 
 const REV = { s: true, w: true }; // в правоъгълната стая долната и лявата стена вървят обратно на полигона
 const RECT_I = { n: 0, e: 1, s: 2, w: 3 };
@@ -34,6 +34,7 @@ export function normalize(r, items) {
   r.w = Math.round(Mx - mx); r.d = Math.round(My - my);
   if (mx || my) {
     for (const it of items) { it.x = Math.round((Number(it.x) || 0) - mx); it.y = Math.round((Number(it.y) || 0) - my); }
+    for (const q of r.points || []) { q.x = Math.round(q.x - mx); q.y = Math.round(q.y - my); }
     if (Number.isFinite(r.planX)) { r.planX += mx; r.planY += my; }
   }
   // вратите и прозорците да не излизат извън стената си

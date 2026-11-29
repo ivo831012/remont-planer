@@ -236,6 +236,22 @@ export function calcNeed(c, r) {
   return { base, amount, packs: Math.max(0, Math.ceil(amount / Math.max(0.01, Number(c.pack) || 1) - 1e-9)) };
 }
 
+// Ел. и ВиК точки: room.points = [{ id, type, x, y, h }] (x,y в см в стаята; h = височина от пода, 0 = на тавана)
+export const PTS = [
+  { id: 'socket', name: 'Контакт', g: 'el', sym: 'К', h: 30, wall: true },
+  { id: 'double', name: 'Двоен контакт', g: 'el', sym: 'К2', h: 30, wall: true },
+  { id: 'power', name: 'Силов контакт (фурна, котлони)', g: 'el', sym: 'С', h: 30, wall: true },
+  { id: 'switch', name: 'Ключ', g: 'el', sym: 'Кл', h: 110, wall: true },
+  { id: 'light', name: 'Лампа на тавана', g: 'el', sym: '✱', h: 0, wall: false },
+  { id: 'sconce', name: 'Аплик', g: 'el', sym: 'А', h: 180, wall: true },
+  { id: 'data', name: 'ТВ / интернет', g: 'el', sym: 'TV', h: 30, wall: true },
+  { id: 'cold', name: 'Студена вода', g: 'vik', sym: 'СВ', h: 50, wall: true },
+  { id: 'hot', name: 'Топла вода', g: 'vik', sym: 'ТВ', h: 50, wall: true },
+  { id: 'drain', name: 'Канал', g: 'vik', sym: 'Кн', h: 40, wall: true },
+];
+export const ptType = (id) => PTS.find((p) => p.id === id) || PTS[0];
+export const pointCount = (r, g) => (r.points || []).filter((p) => ptType(p.type).g === g).length;
+
 // Тераса/балкон: room.terrace = { glazed, walls: [ключове на външните стени], rail: височина на парапета }
 export const TERRACE_RAIL = 100;
 export function isTerraceWall(r, key) { return !!(r.terrace && (r.terrace.walls || []).includes(key)); }
@@ -251,6 +267,7 @@ export function effQty(it, doc) {
   if (it.qtyAuto) {
     const r = doc.rooms.find((x) => x.id === it.roomId);
     if (r) {
+      if (it.qtyAuto === 'el' || it.qtyAuto === 'vik') return pointCount(r, it.qtyAuto);
       if (it.qtyAuto === 'glazing') return Math.round(glazingArea(r) * 10) / 10;
       if (it.qtyAuto === 'rail') return Math.round(railLength(r) * 10) / 10;
       const base = it.qtyAuto === 'walls' ? wallArea(r) : roomArea(r);

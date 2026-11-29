@@ -1,7 +1,7 @@
 // Отпечатване (или запис като PDF): списък за пазаруване и разгънат бюджет.
-import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290002';
-import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName } from './model.js?v=2611290002';
-import { budgetRows, groupRows } from './budget.js?v=2611290002';
+import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290005';
+import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName, PTS, ptType } from './model.js?v=2611290005';
+import { budgetRows, groupRows } from './budget.js?v=2611290005';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -94,6 +94,8 @@ function planSvg(doc, r) {
     g += `<polygon points="${poly(C)}" fill="#f3f5f2" stroke="#2C6A4D" stroke-width="2"/>`;
     g += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${fs * 0.8}" text-anchor="middle" dominant-baseline="middle" fill="#1d2620">${esc((e.name || '').slice(0, 22))}</text>`;
   }
+  for (const q of r.points || []) { const t = ptType(q.type), rr = fs * 0.95;
+    g += `<g transform="translate(${q.x},${q.y})"><circle r="${rr}" fill="${t.g === 'el' ? '#FFF4D6' : '#DDEEFB'}" stroke="${t.g === 'el' ? '#B07A10' : '#2F6FA3'}" stroke-width="2"/><text font-size="${fs * (t.sym.length > 1 ? 0.6 : 0.85)}" text-anchor="middle" dominant-baseline="central" font-weight="800">${t.sym}</text></g>`; }
   return `<svg viewBox="${x0} ${y0} ${W} ${H}" style="width:100%;max-height:118mm;display:block;margin:6px 0 10px">${g}</svg>`;
 }
 
@@ -113,6 +115,8 @@ export function printForCrew(doc, rooms, { prices = false } = {}) {
       ${fin.floor || fin.walls ? `<p style="margin:0;color:#444">${fin.floor ? `Под: <b>${esc(fin.floor.name)}</b>. ` : ''}${fin.walls ? `Стени: <b>${esc(fin.walls.name)}</b>.` : ''}</p>` : ''}
       ${planSvg(doc, r)}
       ${ops ? `<h3 style="margin:6px 0 0">Врати и прозорци</h3><table><thead><tr><th>Вид</th><th>Стена</th><th class="r">Ширина</th><th class="r">От началото на стената</th><th></th></tr></thead><tbody>${ops}</tbody></table>` : ''}
+      ${(r.points || []).length ? `<h3 style="margin:6px 0 0">Ел. и ВиК точки</h3><table><thead><tr><th>Знак</th><th>Точка</th><th class="r">Брой</th><th class="r">Височина от пода</th></tr></thead><tbody>${PTS.filter((t) => r.points.some((q) => q.type === t.id)).map((t) => { const qs = r.points.filter((q) => q.type === t.id), hs = [...new Set(qs.map((q) => Number(q.h) || 0))];
+        return `<tr><td><b>${t.sym}</b></td><td>${t.name}</td><td class="r">${qs.length}</td><td class="r">${t.wall ? hs.map((h) => h + ' см').join(', ') : 'на тавана'}</td></tr>`; }).join('')}</tbody></table>` : ''}
       ${rows ? `<h3 style="margin:10px 0 0">Материали, мебели и уреди</h3><table><thead><tr><th>Какво</th><th>Вид</th><th class="r">Количество</th><th>Размер, см</th>${sched.length ? '<th>Етап</th>' : ''}${prices ? '<th class="r">Сума</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>` : ''}
       ${r.note ? `<p><b>Бележка:</b> ${esc(r.note)}</p>` : ''}
       <p style="margin-top:14px;color:#333">Бележки на майстора: ______________________________________________________________</p>
