@@ -1,17 +1,18 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611282359';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611282359';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611282359';
-import { parseDims, parsePrice } from './model.js?v=2611282359';
-import { bookmarkletHref } from './bookmarklet.js?v=2611282359';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611282359';
-import { roleName } from './app.js?v=2611282359';
-import { sharedWall } from './fitrooms.js?v=2611282359';
-import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611282359';
-import { calcText } from './matcalc.js?v=2611282359';
-import { ShopSearch } from './shopsearch.js?v=2611282359';
-import { printShopping } from './printout.js?v=2611282359';
+import * as B from './backend.js?v=2611290001';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290001';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290001';
+import { parseDims, parsePrice } from './model.js?v=2611290001';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290001';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290001';
+import { roleName } from './app.js?v=2611290001';
+import { sharedWall } from './fitrooms.js?v=2611290001';
+import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611290001';
+import { Stages, StageSelect } from './stages.js?v=2611290001';
+import { calcText } from './matcalc.js?v=2611290001';
+import { ShopSearch } from './shopsearch.js?v=2611290001';
+import { printShopping } from './printout.js?v=2611290001';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -183,6 +184,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
         <label class="fld"><span>Срок за доставка</span><${NumIn} value=${e.days} disabled=${dis} min=${0} suf="дни" onChange=${(v) => P({ days: v })}/></label>
         ${it.status === 'ordered' ? html`<label class="fld"><span>Поръчано на</span><input class="in" type="date" disabled=${dis} value=${it.orderedAt} onChange=${(ev) => P({ orderedAt: ev.target.value })}/></label>` : null}
       </div>
+      <${StageSelect} doc=${doc} it=${it} disabled=${dis} onChange=${(v) => mut((d) => { const x = d.items.find((i) => i.id === it.id); if (v === undefined) delete x.stage; else x.stage = v; })}/>
     </div>
 
     ${it.cat === 'appliance' ? html`<div class="box">
@@ -327,7 +329,9 @@ function TerraceBox({ doc, room, patchRoom, mut, dis, canEdit, m, hp }) {
 }
 
 // ---------------- График ----------------
-function Timeline({ doc, calc, select, selId, setRoomId }) {
+function Timeline(props) {
+  const { doc, calc, select, selId, setRoomId } = props;
+  const stages = html`<${Stages} ...${props}/>`;
   const rows = [];
   for (const it of doc.items) {
     if (it.status === 'delivered') continue;
@@ -337,11 +341,11 @@ function Timeline({ doc, calc, select, selId, setRoomId }) {
   }
   for (const c of doc.contractors || []) if (c.start && c.end) rows.push({ id: 'c:' + c.id, name: c.name + (c.trade ? ' · ' + c.trade : ''), s: new Date(c.start + 'T12:00:00'), e: new Date(c.end + 'T12:00:00'), work: true });
   rows.sort((a, b) => a.e - b.e);
-  if (!rows.length) return html`<div class="empty">${I.check()}<span>Няма чакащи доставки или работи.</span></div>`;
+  if (!rows.length) return html`${stages}<div class="empty">${I.check()}<span>Няма чакащи доставки или работи.</span></div>`;
   const t0 = Math.min(Date.now(), ...rows.map((r) => r.s.getTime())) - 864e5, t1 = Math.max(...rows.map((r) => r.e.getTime())) + 864e5 * 3;
   const X = (t) => ((t - t0) / (t1 - t0)) * 100;
   const lastId = rows[rows.length - 1].id;
-  return html`<div><b>Кога пристига всичко</b><div class="mu" style="font-size:12.5px">Готово до ${fDateLong(calc.ready)}. Червеното е това, което забавя най-много.</div></div>
+  return html`${stages}<div><b>Кога пристига всичко</b><div class="mu" style="font-size:12.5px">Готово до ${fDateLong(calc.ready)}. Червеното е това, което забавя най-много.</div></div>
     <div class="gantt">
       ${rows.map((r) => html`<div class=${'g-row' + (r.id === selId ? ' sel' : '') + (r.id === lastId ? ' last' : '')} onClick=${() => { if (!r.work) { setRoomId(r.room); select(r.id); } }}>
         <span class="g-lbl" title=${r.name}>${r.name}</span>

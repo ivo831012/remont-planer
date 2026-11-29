@@ -330,6 +330,50 @@ export function roomStats(doc, room) {
   return { area, used, free: Math.max(0, area - used), freePct: area ? Math.max(0, 1 - used / area) : 0 };
 }
 
+// ---------- Етапи на ремонта ----------
+export const STAGE_TPL = [
+  { key: 'demo', name: 'Къртене и демонтаж', days: 3 },
+  { key: 'mep', name: 'Ел. и ВиК инсталации', days: 5 },
+  { key: 'plaster', name: 'Мазилка и шпакловка', days: 6 },
+  { key: 'screed', name: 'Замазка (и съхнене)', days: 7 },
+  { key: 'tiles', name: 'Плочки и фаянс', days: 6 },
+  { key: 'paint', name: 'Грунд и боядисване', days: 4 },
+  { key: 'floor', name: 'Подови настилки', days: 3 },
+  { key: 'doors', name: 'Врати и дограма', days: 2 },
+  { key: 'furnish', name: 'Кухня, мебели и уреди', days: 4 },
+  { key: 'clean', name: 'Почистване', days: 1 },
+];
+const STAGE_WORDS = [['demo', /къртен|демонтаж|извозв|чувал/i], ['mep', /кабел|контакт|ключ(?!ал)|табло|ел\.|тръб|канал|бойлер|вик|ВиК|разклонит/i],
+  ['plaster', /мазилк|шпакл|гипс|ъгъл.*профил|ъглов профил/i], ['screed', /замазк|нивелир|саморазлив/i], ['tiles', /плочк|фаянс|теракот|гранитогрес|лепило|фуг/i],
+  ['paint', /боя|грунд|латекс|валяк|четк/i], ['floor', /ламинат|паркет|подложк|мокет|винил|перваз|лайсн/i], ['doors', /врат|дограм|прозор|остъкл|парапет/i]];
+const CALC_STAGE = { laminate: 'floor', underlay: 'floor', skirting: 'floor', tilesF: 'tiles', tilesW: 'tiles', glue: 'tiles', grout: 'tiles', paintW: 'paint', paintC: 'paint', primer: 'paint', putty: 'plaster', screed: 'screed' };
+// за кой етап е нужна позицията: изрично (it.stage) или по вида/името
+export function stageOf(doc, it) {
+  const st = doc.stages || [];
+  if (it.stage) return st.find((s) => s.id === it.stage) || null;
+  if (it.stage === '') return null;
+  let key = it.calc ? CALC_STAGE[it.calc.type] : null;
+  if (!key && it.qtyAuto === 'glazing') key = 'doors';
+  if (!key) { const n = eff(it).name || ''; const m = STAGE_WORDS.find(([, re]) => re.test(n)); key = m ? m[0] : null; }
+  if (!key && (it.cat === 'furniture' || it.cat === 'appliance')) key = 'furnish';
+  if (!key && it.cat === 'joinery') key = 'doors';
+  return key ? st.find((s) => s.key === key) || null : null;
+}
+// дати на етапите: един след друг, от началото на ремонта
+export function scheduleStages(doc) {
+  const out = []; let cur = new Date((doc.stagesStart || todayStr()) + 'T12:00:00');
+  for (const s of doc.stages || []) {
+    let start = new Date(cur);
+    if (s.from) { const f = new Date(s.from + 'T12:00:00'); if (f > start) start = f; }
+    if (s.status !== 'todo' && s.startedAt) start = new Date(s.startedAt + 'T12:00:00');
+    let end = new Date(start); end.setDate(end.getDate() + Math.max(0, Number(s.days) || 0));
+    if (s.status === 'done' && s.doneAt) end = new Date(s.doneAt + 'T12:00:00');
+    out.push({ s, start, end });
+    cur = end;
+  }
+  return out;
+}
+
 export function computeAll(doc) {
   const byCat = {};
   let items = 0;
@@ -356,8 +400,17 @@ export function computeAll(doc) {
     if (c.end) { const d = new Date(c.end + 'T12:00:00'); if (!ready || d > ready) { ready = d; readyItem = { name: c.name, contractor: true }; } }
   }
 
+  const sched = scheduleStages(doc);
+  const lastSt = sched[sched.length - 1];
+  if (lastSt && lastSt.s.status !== 'done' && (!ready || lastSt.end > ready)) { ready = lastSt.end; readyItem = { name: 'етап „' + lastSt.s.name + '“', stage: true }; }
   const area = doc.rooms.reduce((s, r) => s + roomArea(r), 0);
   const signals = [];
+  // материал, който пристига след началото на етапа, за който трябва
+  for (const it of doc.items) {
+    const st = stageOf(doc, it); if (!st || st.status === 'done') continue;
+    const x = sched.find((q) => q.s === st), eta = itemEta(it);
+    if (x && eta && eta > x.start) signals.push({ kind: 'wa', item: it.id, text: `${eff(it).name} пристига ${fDate(eta)}, след началото на „${st.name}“ (${fDate(x.start)})` });
+  }
   if (doc.budget && total > doc.budget) signals.push({ kind: 'bad', text: `Над бюджета с ${money(total - doc.budget, doc)}` });
   for (const r of doc.rooms) {
     const placed = doc.items.filter((i) => i.roomId === r.id && i.placed);
