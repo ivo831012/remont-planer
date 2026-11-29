@@ -1,9 +1,9 @@
 // Сканиране на касови бележки: разпознаване на текста в браузъра (Tesseract.js, без ключове и без сървър),
 // разчитане на редовете с цени и свързване с позициите от проекта.
 import { html, useState } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290909';
-import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611290909';
-import { I, Modal, toast, NumIn } from './ui.js?v=2611290909';
+import * as B from './backend.js?v=2611291254';
+import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611291254';
+import { I, Modal, toast, NumIn } from './ui.js?v=2611291254';
 
 const OCR = new URL('../vendor/ocr/', import.meta.url).href;
 let workerP = null;
@@ -32,6 +32,14 @@ async function prep(file) {
     g.putImageData(d, 0, 0);
     return c;
   } finally { URL.revokeObjectURL(url); }
+}
+
+// текстът от схема на имота, с местата на редовете (за имената и площите на стаите)
+export async function ocrCanvas(c, onProgress) {
+  const w = await getWorker(onProgress);
+  await w.setParameters({ tessedit_pageseg_mode: '11' }); // разпръснат текст (надписи по плана)
+  let data; try { ({ data } = await w.recognize(c)); } finally { await w.setParameters({ tessedit_pageseg_mode: '3' }); }
+  return (data.lines || []).map((l) => ({ text: (l.text || '').trim(), x0: l.bbox.x0, y0: l.bbox.y0, x1: l.bbox.x1, y1: l.bbox.y1, words: (l.words || []).map((x) => ({ text: x.text, x0: x.bbox.x0, y0: x.bbox.y0, x1: x.bbox.x1, y1: x.bbox.y1 })) }));
 }
 
 export async function ocrImage(file, onProgress) {

@@ -1,8 +1,8 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611290909';
-import { num, polyArea, inPoly } from './model.js?v=2611290909';
-import * as B from './backend.js?v=2611290909';
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611291254';
+import { num, polyArea, inPoly } from './model.js?v=2611291254';
+import * as B from './backend.js?v=2611291254';
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');
@@ -123,6 +123,36 @@ export function detectRooms(src, close = 4, thick = 2, thr = 175) {
   return regs;
 }
 
+// Надписите на плана: имена на помещенията и площите им (напр. „Дневна 18,45 м²“).
+const KINDS = [['Кухня', /кухн|трапез|kitchen/i], ['Хол', /хол|дневн|всекидн|living/i], ['Спалня', /спалн|bedroom/i], ['Детска', /детск/i],
+  ['Баня', /бан[яиe]|мокро|душ|bath/i], ['Тоалетна', /тоалет|^w\.?c\.?$/i], ['Коридор', /коридор|хол[- ]?коридор/i], ['Антре', /антре|входн/i],
+  ['Тераса', /терас/i], ['Балкон', /балкон|лоджи/i], ['Килер', /килер|склад/i], ['Кабинет', /кабинет|офис/i], ['Дрешник', /дрешн|гардероб/i]];
+export function nameOf(text) { const t = text.replace(/[^a-zа-я. ]/gi, ' '); for (const [n, re] of KINDS) if (t.split(/\s+/).some((w) => re.test(w))) return n; return null; }
+export function areaOf(text) {
+  const t = text.replace(/\s+/g, ' ').replace(/[оОoO](?=[.,]\d)/g, '0');
+  const all = [...t.matchAll(/(\d{1,3})\s?[.,]\s?(\d{1,2})(\s?(m|м|кв))?/gi)].map((m) => ({ v: parseFloat(m[1] + '.' + m[2]), unit: !!m[3] })).filter((x) => x.v >= 1 && x.v <= 200);
+  const u = all.find((x) => x.unit); return u ? u.v : all.length ? all[0].v : null;
+}
+// lines: редовете от OCR (в пиксели на схемата); rooms: разпознатите стаи. Връща имена, площи и мащаб (см на пиксел).
+export function matchPlanText(lines, rooms) {
+  const words = lines.flatMap((l) => (l.words && l.words.length ? l.words : [l]));
+  const out = {}, ks = [], used = {};
+  for (const r of rooms) {
+    const P = ptsOf(r);
+    const mine = words.filter((w) => inPoly(P, (w.x0 + w.x1) / 2, (w.y0 + w.y1) / 2)).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0);
+    const text = mine.map((w) => w.text).join(' ');
+    const name = nameOf(text), area = areaOf(text);
+    out[r.id] = { name, area, text };
+    if (area) ks.push(Math.sqrt((area * 10000) / polyArea(P)));
+  }
+  for (const r of rooms) { const o = out[r.id]; if (!o.name) continue; used[o.name] = (used[o.name] || 0) + 1; }
+  const cnt = {}; for (const r of rooms) { const o = out[r.id]; if (o.name && used[o.name] > 1) { cnt[o.name] = (cnt[o.name] || 0) + 1; o.name += ' ' + cnt[o.name]; } }
+  ks.sort((a, b) => a - b);
+  let scale = null;
+  if (ks.length) { const med = ks[Math.floor(ks.length / 2)], ok = ks.filter((k) => Math.abs(k - med) / med < 0.2); scale = ok.reduce((a, b) => a + b, 0) / ok.length; }
+  return { rooms: out, scale, found: ks.length };
+}
+
 const NAMES = ['Хол', 'Кухня', 'Спалня', 'Детска', 'Баня', 'Тоалетна', 'Коридор', 'Антре', 'Тераса', 'Килер', 'Кабинет'];
 
 export function ImportModal({ onClose, onAdd }) {
@@ -144,6 +174,7 @@ export function ImportModal({ onClose, onAdd }) {
   const [disp, setDisp] = useState(1);
   const [ortho, setOrtho] = useState(false); // „пази правите ъгли“ при влачене на ъгъл
   const [mergeSel, setMergeSel] = useState([]);
+  const [ocr, setOcr] = useState(''); // „чета надписите“ / резултат
 
   const detect = (c, cl) => detectRooms(c, cl, 0).map((r, i) => ({ ...r, id: Math.random(), name: `Стая ${i + 1}`, on: true }));
   const apply = (c, cl, keep) => { setCanvas(c); const regs = detect(c, cl); setRooms([...(keep || []), ...regs]); setSel(regs[0] ? regs[0].id : null); return regs; };
@@ -155,10 +186,28 @@ export function ImportModal({ onClose, onAdd }) {
       const c = await fileToCanvas(file);
       const a = skewAngle(c);
       setOrig(c); setAngle(a); setScale(null);
-      const regs = apply(rotateCanvas(c, a), close);
+      const rc = rotateCanvas(c, a), regs = apply(rc, close);
       if (!regs.length) { setMode('draw'); toast('Не открих стаи автоматично. Начертай ги или пробвай „Разчети с AI“.', 4500); }
+      else readText(rc, regs);
     } catch (e) { toast(e.message || 'Файлът не може да се отвори.'); }
     setBusy(false);
+  };
+  // разчитане на надписите в браузъра (без ключове): имена на стаите и площи → мащаб
+  const readText = async (c, regs) => {
+    setOcr('busy');
+    try {
+      const { ocrCanvas } = await import('./receipt.js?v=2611291254');
+      const res = matchPlanText(await ocrCanvas(c), regs);
+      setRooms((rs) => rs.map((r) => {
+        const o = res.rooms[r.id]; if (!o) return r; let n = r;
+        if (o.name && /^Стая \d+$/.test(r.name)) n = { ...n, name: o.name, on: !/Балкон|Тераса/.test(o.name) };
+        if (o.area && !r.realW) { const k = Math.sqrt((o.area * 10000) / polyArea(ptsOf(r))); n = { ...n, realW: Math.round(r.w * k), realD: Math.round(r.h * k), area: o.area }; } // площта от плана е точна
+        return n;
+      }));
+      const nn = Object.values(res.rooms).filter((o) => o.name).length;
+      if (res.scale) setScale((s) => s || res.scale);
+      setOcr(nn || res.found ? `Разчетох ${nn} ${nn === 1 ? 'име' : 'имена'}${res.found ? ` и ${res.found} ${res.found === 1 ? 'площ' : 'площи'}, мащабът е сметнат от тях` : ''}. Провери ги.` : 'На плана не открих четими имена и площи. Задай мащаба ръчно.');
+    } catch (e) { setOcr('Надписите не можаха да се разчетат. Задай мащаба ръчно.'); }
   };
   const reRotate = (a) => { setAngle(a); apply(rotateCanvas(orig, a), close, rooms.filter((r) => r.manual)); };
   const redetect = (v) => { setClose(v); apply(canvas, v, rooms.filter((r) => r.manual)); };
@@ -319,6 +368,7 @@ export function ImportModal({ onClose, onAdd }) {
       </div>
       <div class="imp-list">
         ${B.cloud ? html`<button class="btn pri" onClick=${runAI} disabled=${aiBusy}>${aiBusy ? 'Разчитам… (до минута)' : html`${I.sparkles()} Разчети с AI (имена и размери)`}</button>` : null}
+        ${ocr ? html`<div class=${'box' + (ocr === 'busy' ? '' : ' ocr-ok')} style="font-size:12.5px">${ocr === 'busy' ? html`<span class="mu">${I.search()} Чета имената и площите от плана…</span>` : ocr}</div>` : null}
         <div class="box">
           <div class="box-h">1. Мащаб</div>
           ${selRoom && !selRoom.realW ? html`

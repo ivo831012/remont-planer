@@ -1,11 +1,11 @@
 // Разделите на проекта: Разходи, Ремонт, Документи и менюто „Добави“.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { I, toast } from './ui.js?v=2611290909';
-import { Shopping, Crew, Energy, Deliveries, Photos, Diary, addPhotos, exportExcel, exportPdf, bookmarkHref } from './panels.js?v=2611290909';
-import { Stages } from './stages.js?v=2611290909';
-import { BudgetView } from './budget.js?v=2611290909';
-import { printShopping, printBudget, printForCrew } from './printout.js?v=2611290909';
-import { money } from './model.js?v=2611290909';
+import { I, toast } from './ui.js?v=2611291254';
+import { Shopping, Crew, Energy, Deliveries, Photos, Diary, addPhotos, exportExcel, exportPdf, bookmarkHref } from './panels.js?v=2611291254';
+import { Stages } from './stages.js?v=2611291254';
+import { BudgetView } from './budget.js?v=2611291254';
+import { printShopping, printBudget, printForCrew } from './printout.js?v=2611291254';
+import { money } from './model.js?v=2611291254';
 
 // ---------------- Разходи: бюджет, пазаруване, ток ----------------
 const CT = [['budget', 'Разбивка', 'wallet'], ['shop', 'Пазаруване', 'receipt'], ['energy', 'Ток', 'bolt']];
