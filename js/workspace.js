@@ -1,20 +1,20 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290017';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290017';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290017';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290017';
-import { CalcModal } from './matcalc.js?v=2611290017';
-import { AddRoomModal } from './addroom.js?v=2611290017';
-import { fitRooms } from './fitrooms.js?v=2611290017';
-import { layoutRooms } from './overview.js?v=2611290017';
-import { Plan2D } from './plan2d.js?v=2611290017';
-import { ImportModal } from './importplan.js?v=2611290017';
-import { KitchenModal } from './kitchen.js?v=2611290017';
-import { Overview } from './overview.js?v=2611290017';
-import { BudgetModal } from './budget.js?v=2611290017';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290017';
-import { go, toggleTheme, roleName } from './app.js?v=2611290017';
+import * as B from './backend.js?v=2611290019';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290019';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290019';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290019';
+import { CalcModal } from './matcalc.js?v=2611290019';
+import { AddRoomModal } from './addroom.js?v=2611290019';
+import { fitRooms } from './fitrooms.js?v=2611290019';
+import { layoutRooms } from './overview.js?v=2611290019';
+import { Plan2D } from './plan2d.js?v=2611290019';
+import { ImportModal } from './importplan.js?v=2611290019';
+import { KitchenModal } from './kitchen.js?v=2611290019';
+import { Overview } from './overview.js?v=2611290019';
+import { BudgetModal } from './budget.js?v=2611290019';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290019';
+import { go, toggleTheme, roleName } from './app.js?v=2611290019';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc0] = useState(null);
@@ -364,12 +364,17 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611290017').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611290019').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
   const [q, setQ] = useState(() => { try { return localStorage.getItem('rp.3dq') || (matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'); } catch (e) { return 'hi'; } });
   useEffect(() => { inst.current && inst.current.setWalk && inst.current.setWalk(walk); }, [walk]);
+  const [lt, setLt] = useState(() => { try { return JSON.parse(localStorage.getItem('rp.3dl')) || { hour: null, lamps: 'auto' }; } catch (e) { return { hour: null, lamps: 'auto' }; } });
+  const [ltOpen, setLtOpen] = useState(false);
+  const L = (p) => { const n = { ...lt, ...p }; setLt(n); inst.current && inst.current.setLight && inst.current.setLight(n); };
+  const hh = (h) => `${Math.floor(h)}:${h % 1 ? '30' : '00'}`;
+  const night = lt.hour != null && (lt.hour < 6.5 || lt.hour > 19.5);
   const joyRef = useRef(null), joyP = useRef(null), [knob, setKnob] = useState([0, 0]);
   const joyMove = (e) => {
     if (!joyP.current) return; const r = joyRef.current.getBoundingClientRect(), R = r.width / 2;
@@ -382,6 +387,14 @@ function View3D({ doc, room, all, onPick }) {
   return html`<div class="view3d" ref=${ref}></div>
     <button class=${'btn walkb noprint' + (walk ? ' pri' : '')} onClick=${() => setWalk(!walk)}>${walk ? 'Изход от разходката' : '🚶 Разходка'}</button>
     <button class="btn sm q3d noprint" title="Високо: меки сенки и засенчване в ъглите. Бързо: за по-слаби телефони." onClick=${() => { const n = q === 'hi' ? 'lo' : 'hi'; setQ(n); inst.current && inst.current.setQuality && inst.current.setQuality(n); }}>${q === 'hi' ? '✨ Качество: високо' : '⚡ Качество: бързо'}</button>
+    <button class="btn sm l3d noprint" title="Час от деня и лампи" onClick=${() => setLtOpen(!ltOpen)}>${lt.hour == null ? '☀ Светлина' : (night ? '🌙 ' : '☀ ') + hh(lt.hour)}</button>
+    ${ltOpen ? html`<div class="l3d-p noprint">
+      <div class="row"><b class="grow">Час от деня</b><span>${lt.hour == null ? 'обичайна' : hh(lt.hour)}</span></div>
+      <input type="range" min="5" max="23" step="0.5" value=${lt.hour == null ? 13 : lt.hour} onInput=${(e) => L({ hour: Number(e.target.value) })}/>
+      <div class="row l3d-q">${[[7, 'Утро'], [13, 'Обед'], [18.5, 'Залез'], [22, 'Вечер']].map(([h, n]) => html`<button class=${'chip' + (lt.hour === h ? ' on' : '')} onClick=${() => L({ hour: h })}>${n}</button>`)}<button class=${'chip' + (lt.hour == null ? ' on' : '')} onClick=${() => L({ hour: null })}>Обичайна</button></div>
+      <div class="row"><b class="grow">Лампи</b><div class="seg sm">${[['auto', 'Авто'], ['on', 'Вкл.'], ['off', 'Изкл.']].map(([k, n]) => html`<button class=${lt.lamps === k ? 'on' : ''} onClick=${() => L({ lamps: k })}>${n}</button>`)}</div></div>
+      <span class="mu" style="font-size:11.5px">Горната стена на плана е север. „Авто“ пали лампите, когато се стъмни.</span>
+    </div>` : null}
     <div class=${'hint' + (walk ? ' desk-only' : '')}>${walk ? 'Ходи с W A S D или стрелките, гледай с влачене. На телефон: джойстик долу вляво.' : (all ? 'Натисни стая, за да влезеш в нея. ' : '') + 'Върти с мишка или пръст. Колелцето или два пръста приближават.'}</div>
     ${walk ? html`<div class="joy noprint" ref=${joyRef} onPointerDown=${(e) => { joyP.current = e.pointerId; e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove=${joyMove} onPointerUp=${joyEnd} onPointerCancel=${joyEnd}>
       <i style=${`transform:translate(${knob[0] * 34}px,${knob[1] * 34}px)`}></i></div>` : null}`;

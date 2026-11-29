@@ -1,7 +1,7 @@
 // Етапи на ремонта: какво след какво, колко дни, кой майстор и кои материали трябва да са дошли дотогава.
 import { html, useState } from '../vendor/preact-htm.js';
-import { STAGE_TPL, scheduleStages, stageOf, eff, itemEta, fDate, todayStr, uid } from './model.js?v=2611290017';
-import { I, NumIn, TextIn } from './ui.js?v=2611290017';
+import { STAGE_TPL, scheduleStages, stageOf, eff, itemEta, fDate, todayStr, uid } from './model.js?v=2611290019';
+import { I, NumIn, TextIn } from './ui.js?v=2611290019';
 
 const ST = { todo: ['○', 'Предстои'], doing: ['◐', 'Тече'], done: ['✓', 'Готово'] };
 const NEXT = { todo: 'doing', doing: 'done', done: 'todo' };

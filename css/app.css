@@ -469,3 +469,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .rc-r{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--ln)}
 .rc-r.off{opacity:.5}
 .rc-m{display:grid;gap:4px;flex:1;min-width:0}
+.l3d{position:absolute;right:14px;top:98px;z-index:3;font-size:12px;opacity:.9}
+.l3d-p{position:absolute;right:14px;top:136px;z-index:4;width:min(300px,calc(100% - 28px));display:grid;gap:8px;padding:12px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;box-shadow:var(--shadow);font-size:13px}
+.l3d-p input[type=range]{width:100%;accent-color:var(--ac)}
+.l3d-q{flex-wrap:wrap;gap:5px}.l3d-q .chip{height:26px;padding:0 9px;font-size:12px}
