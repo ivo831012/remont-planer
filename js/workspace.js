@@ -1,20 +1,20 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290017';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290017';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290017';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290017';
-import { CalcModal } from './matcalc.js?v=2611290017';
-import { AddRoomModal } from './addroom.js?v=2611290017';
-import { fitRooms } from './fitrooms.js?v=2611290017';
-import { layoutRooms } from './overview.js?v=2611290017';
-import { Plan2D } from './plan2d.js?v=2611290017';
-import { ImportModal } from './importplan.js?v=2611290017';
-import { KitchenModal } from './kitchen.js?v=2611290017';
-import { Overview } from './overview.js?v=2611290017';
-import { BudgetModal } from './budget.js?v=2611290017';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290017';
-import { go, toggleTheme, roleName } from './app.js?v=2611290017';
+import * as B from './backend.js?v=2611290020';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290020';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290020';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290020';
+import { CalcModal } from './matcalc.js?v=2611290020';
+import { AddRoomModal } from './addroom.js?v=2611290020';
+import { fitRooms } from './fitrooms.js?v=2611290020';
+import { layoutRooms } from './overview.js?v=2611290020';
+import { Plan2D } from './plan2d.js?v=2611290020';
+import { ImportModal } from './importplan.js?v=2611290020';
+import { KitchenModal } from './kitchen.js?v=2611290020';
+import { Overview } from './overview.js?v=2611290020';
+import { BudgetModal } from './budget.js?v=2611290020';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290020';
+import { go, toggleTheme, roleName } from './app.js?v=2611290020';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc0] = useState(null);
@@ -120,7 +120,6 @@ export function Workspace({ pid, user }) {
 
   const room = doc.rooms.find((r) => r.id === roomId) || doc.rooms[0];
   const calc = computeAll(doc);
-  const rs = room ? roomStats(doc, room) : null;
   const flagged = {};
   for (const s of calc.signals) if (s.item && (!flagged[s.item] || s.kind === 'bad')) flagged[s.item] = s.kind;
   const roomSignals = calc.signals.filter((s) => room && s.room === room.id);
@@ -310,12 +309,6 @@ export function Workspace({ pid, user }) {
           <span class="kpi-v num">${m(calc.total)}</span>
           <span class=${'kpi-s' + (over ? ' bad' : '')} style=${over ? 'color:var(--bad);font-weight:700' : ''}>${hp ? 'цените са скрити' : !doc.budget ? 'задай бюджет' : over ? `над бюджета с ${money(calc.total - doc.budget, doc)}` : `остават ${money(doc.budget - calc.total, doc)}`}</span></div>
       </button>
-      <button class="kpi" onClick=${() => setSelId('room')}>
-        <div class="kpi-b"><span class="kpi-l">Свободно място${room ? ' · ' + room.name : ''}</span>
-          <span class="kpi-v num">${rs ? num(rs.free, 1) : '—'} м²</span>
-          <div class="bar"><i style=${`width:${rs ? Math.round(rs.freePct * 100) : 0}%`}></i></div>
-          <span class="kpi-s">${rs ? `${Math.round(rs.freePct * 100)}% от пода е свободен` : ''}</span></div>
-      </button>
       <button class="kpi" onClick=${() => { setTab('timeline'); if (narrow) setView('more'); }}>
         <div class="kpi-b"><span class="kpi-l">Готово до</span>
           <span class="kpi-v">${calc.ready ? fDateLong(calc.ready) : 'всичко е тук'}</span>
@@ -364,7 +357,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611290017').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611290020').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
