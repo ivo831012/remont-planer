@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL } from './model.js?v=2611290001';
-import { foreignOps } from './fitrooms.js?v=2611290001';
-import { layoutRooms } from './overview.js?v=2611290001';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290001';
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL } from './model.js?v=2611290002';
+import { foreignOps } from './fitrooms.js?v=2611290002';
+import { layoutRooms } from './overview.js?v=2611290002';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290002';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };

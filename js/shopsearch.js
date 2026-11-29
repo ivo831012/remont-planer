@@ -1,7 +1,7 @@
 // Търсене по размер в различни магазини: строи търсене в Google, ограничено до сайта на всеки магазин.
 // Не чете сайтовете автоматично (те го блокират), само отваря готовите търсения в нов раздел.
 import { html, useState } from '../vendor/preact-htm.js';
-import { NumIn } from './ui.js?v=2611290001';
+import { NumIn } from './ui.js?v=2611290002';
 
 const SHOPS = {
   furniture: [['IKEA', 'ikea.bg'], ['JYSK', 'jysk.bg'], ['Мебели Виденов', 'videnov.bg'], ['Aiko', 'aiko-bg.com'], ['HomeMax', 'homemax.bg'], ['eMAG', 'emag.bg'], ['Pazaruvaj', 'pazaruvaj.com'], ['OLX (втора ръка)', 'olx.bg']],

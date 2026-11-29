@@ -1,18 +1,18 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290001';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290001';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290001';
-import { parseDims, parsePrice } from './model.js?v=2611290001';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290001';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290001';
-import { roleName } from './app.js?v=2611290001';
-import { sharedWall } from './fitrooms.js?v=2611290001';
-import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611290001';
-import { Stages, StageSelect } from './stages.js?v=2611290001';
-import { calcText } from './matcalc.js?v=2611290001';
-import { ShopSearch } from './shopsearch.js?v=2611290001';
-import { printShopping } from './printout.js?v=2611290001';
+import * as B from './backend.js?v=2611290002';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290002';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290002';
+import { parseDims, parsePrice } from './model.js?v=2611290002';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290002';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290002';
+import { roleName } from './app.js?v=2611290002';
+import { sharedWall } from './fitrooms.js?v=2611290002';
+import { TERRACE_RAIL, glazingArea, railLength, newItem } from './model.js?v=2611290002';
+import { Stages, StageSelect } from './stages.js?v=2611290002';
+import { calcText } from './matcalc.js?v=2611290002';
+import { ShopSearch } from './shopsearch.js?v=2611290002';
+import { printShopping, printForCrew } from './printout.js?v=2611290002';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -245,6 +245,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
+    <button class="btn" style="justify-self:start" onClick=${() => printForCrew(doc, [room])} title="Чертеж с размерите, вратите, прозорците и материалите, без цени">🖨 Отпечатай за майстора</button>
     <${TerraceBox} doc=${doc} room=${room} patchRoom=${patchRoom} mut=${mut} dis=${dis} canEdit=${canEdit} m=${m} hp=${hp}/>
     <div class="box"><div class="box-h">Скосен таван (мансарда)<button class=${'sw' + (room.slope ? ' on' : '')} disabled=${dis} aria-label="Скосен таван"
         onClick=${() => patchRoom({ slope: room.slope ? null : { wall: room.poly ? longestWalls(room)[0].key : 'n', low: 110 } })}></button></div>
@@ -427,6 +428,8 @@ function More({ doc, room, mut, canEdit, hp, m, calc, pid }) {
       <a class="btn" style="justify-self:start" href=${bookmarkletHref(location.origin + location.pathname)} onClick=${(e) => { e.preventDefault(); toast('Не го натискай тук, а го довлечи в лентата с отметки.', 4000); }}>+ Планер</a></div>
     <div class="box"><div class="box-h">${I.down()} Експорт</div>
       <div class="actions"><button class="btn" onClick=${() => exportExcel(doc, hp)}>Excel</button><button class="btn" onClick=${() => exportPdf(doc, calc, hp)}>PDF</button></div>
+      <div class="actions"><button class="btn" onClick=${() => printForCrew(doc, doc.rooms)}>🖨 За майстора: всички стаи</button>${!hp ? html`<button class="btn" onClick=${() => printForCrew(doc, doc.rooms, { prices: true })}>…с цените</button>` : null}</div>
+      <span class="mu" style="font-size:12px">„За майстора“: по една страница на стая с чертеж, размери, врати, прозорци и материали. Без цени, освен ако не избереш „с цените“.</span>
       <span class="mu" style="font-size:12.5px">Всички стаи, позиции, цени, майстори и плащания.</span></div>`;
 }
 

@@ -1,6 +1,7 @@
 // Отпечатване (или запис като PDF): списък за пазаруване и разгънат бюджет.
-import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290001';
-import { budgetRows, groupRows } from './budget.js?v=2611290001';
+import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290002';
+import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName } from './model.js?v=2611290002';
+import { budgetRows, groupRows } from './budget.js?v=2611290002';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -62,4 +63,62 @@ export function printBudget(doc, by = 'cat') {
     <tbody>${rows}<tr class="sum"><td colspan="4">Общо</td><td class="r">${M(total)}</td></tr>
     ${doc.budget ? `<tr><td colspan="4">Бюджет</td><td class="r">${M(doc.budget)}</td></tr><tr><td colspan="4">${left < 0 ? 'Над бюджета' : 'Остават'}</td><td class="r">${M(Math.abs(left))}</td></tr>` : ''}</tbody></table>`;
   printHtml('Бюджет · ' + (doc.name || ''), body);
+}
+
+// ---------- За майстора: по една страница на стая, с чертеж и размери ----------
+
+function planSvg(doc, r) {
+  const P = roomPoly(r), T = 14, M = 90;
+  const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]);
+  const x0 = Math.min(...xs) - M, y0 = Math.min(...ys) - M, W = Math.max(...xs) - x0 + M, H = Math.max(...ys) - y0 + M;
+  const fs = Math.max(11, Math.max(W, H) / 48);
+  const pt = (w, t, s) => [w.o[0] + w.a[0] * t + w.n[0] * s, w.o[1] + w.a[1] * t + w.n[1] * s];
+  const poly = (arr) => arr.map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
+  let g = `<polygon points="${poly(P)}" fill="#fff" stroke="#222" stroke-width="${T * 2}" stroke-linejoin="miter"/>`;
+  g += `<polygon points="${poly(P)}" fill="#fff" stroke="none"/>`;
+  for (const w of roomWalls(r)) {
+    const m = pt(w, w.len / 2, -T - fs * 1.4), ang = (Math.atan2(w.a[1], w.a[0]) * 180) / Math.PI, up = ang > 90 || ang < -90 ? ang + 180 : ang;
+    g += `<text x="${m[0].toFixed(1)}" y="${m[1].toFixed(1)}" font-size="${fs}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${up.toFixed(1)} ${m[0].toFixed(1)} ${m[1].toFixed(1)})" fill="#333" font-weight="700">${num(w.len / 100, 2)} м</text>`;
+    if (isTerraceWall(r, w.key)) g += `<polygon points="${poly([pt(w, 0, -2), pt(w, w.len, -2), pt(w, w.len, -T + 2), pt(w, 0, -T + 2)])}" fill="${r.terrace.glazed ? '#cfe3f1' : '#fff'}" stroke="#777" stroke-dasharray="6 4"/>`;
+  }
+  for (const [kind, list] of [['door', r.doors || []], ['win', r.windows || []]]) for (const o of list) {
+    const w = wallOf(r, o.wall); if (!w) continue;
+    g += `<polygon points="${poly([pt(w, o.off, 1), pt(w, o.off + o.width, 1), pt(w, o.off + o.width, -T - 1), pt(w, o.off, -T - 1)])}" fill="${kind === 'win' ? '#cfe3f1' : '#fff'}" stroke="${kind === 'win' ? '#5E8FB0' : '#fff'}"/>`;
+    if (kind === 'door' && !o.open) { const h = o.hinge !== 'r' ? o.off : o.off + o.width, e = o.hinge !== 'r' ? o.off + o.width : o.off, sg = o.out ? -1 : 1, A = pt(w, h, o.out ? -T : 0), B = pt(w, e, o.out ? -T : 0), C = [A[0] + w.n[0] * o.width * sg, A[1] + w.n[1] * o.width * sg];
+      g += `<path d="M${A[0]},${A[1]} L${C[0]},${C[1]} A${o.width},${o.width} 0 0 ${(o.hinge !== 'r') !== !!o.out ? 1 : 0} ${B[0]},${B[1]}" fill="none" stroke="#888" stroke-dasharray="5 4"/>`; }
+    const lab = pt(w, o.off + o.width / 2, fs * 1.3);
+    g += `<text x="${lab[0].toFixed(1)}" y="${lab[1].toFixed(1)}" font-size="${fs * 0.8}" text-anchor="middle" dominant-baseline="middle" fill="#555">${kind === 'win' ? 'прозорец' : o.open ? 'проход' : 'врата'} ${Math.round(o.width)}</text>`;
+  }
+  for (const it of doc.items.filter((i) => i.roomId === r.id && i.placed && i.cat !== 'material' && i.cat !== 'work')) {
+    const C = itemCorners(it), cx = C.reduce((s, p) => s + p[0], 0) / 4, cy = C.reduce((s, p) => s + p[1], 0) / 4, e = eff(it);
+    g += `<polygon points="${poly(C)}" fill="#f3f5f2" stroke="#2C6A4D" stroke-width="2"/>`;
+    g += `<text x="${cx.toFixed(1)}" y="${cy.toFixed(1)}" font-size="${fs * 0.8}" text-anchor="middle" dominant-baseline="middle" fill="#1d2620">${esc((e.name || '').slice(0, 22))}</text>`;
+  }
+  return `<svg viewBox="${x0} ${y0} ${W} ${H}" style="width:100%;max-height:118mm;display:block;margin:6px 0 10px">${g}</svg>`;
+}
+
+export function printForCrew(doc, rooms, { prices = false } = {}) {
+  const M = (v) => esc(money(v, doc));
+  const sched = scheduleStages(doc);
+  const pages = rooms.map((r) => {
+    const fin = roomFinishes(doc, r), H = Number(r.h) || 260;
+    const its = doc.items.filter((i) => i.roomId === r.id);
+    const ops = [...(r.doors || []).map((d) => ({ ...d, k: d.open ? 'Проход' : 'Врата' })), ...(r.windows || []).map((d) => ({ ...d, k: 'Прозорец' }))]
+      .map((o) => { const w = wallOf(r, o.wall); return `<tr><td>${o.k}</td><td>${esc(wallName(w.key))}</td><td class="r">${Math.round(o.width)} см</td><td class="r">${Math.round(o.off)} см</td><td>${o.k === 'Врата' ? `панти ${o.hinge === 'r' ? 'отдясно' : 'отляво'}, отваря ${o.out ? 'навън' : 'навътре'}` : ''}</td></tr>`; }).join('');
+    const rows = its.map((it) => { const e = eff(it), q = effQty(it, doc), st = stageOf(doc, it), x = st && sched.find((y) => y.s === st);
+      return `<tr><td>${esc(e.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</td><td>${esc(catName(it.cat))}</td><td class="r">${esc(num(q, 1))} ${esc(it.unit)}</td><td>${it.placed && e.w && it.cat !== 'material' ? `${Math.round(e.w)}×${Math.round(e.d)}×${Math.round(e.h)}` : ''}</td>${sched.length ? `<td>${x ? esc(st.name) : ''}</td>` : ''}${prices ? `<td class="r">${M(itemTotal(it, doc))}</td>` : ''}</tr>`; }).join('');
+    return `<section style="break-after:page;page-break-after:always">
+      <h1 style="margin:0 0 2px">${esc(r.name)}</h1>
+      <p style="margin:0 0 4px;color:#444">${esc(doc.name)} · ${num(r.w / 100, 2)} × ${num(r.d / 100, 2)} м, височина ${num(H / 100, 2)} м · под ${num(roomArea(r), 2)} м² · стени ${num(wallArea(r), 1)} м² · периметър ${num(perimeter(r), 1)} м${r.terrace ? ` · ${r.terrace.glazed ? `остъклена тераса (${num(glazingArea(r), 1)} м² стъкло)` : 'отворена тераса'}` : ''}</p>
+      ${fin.floor || fin.walls ? `<p style="margin:0;color:#444">${fin.floor ? `Под: <b>${esc(fin.floor.name)}</b>. ` : ''}${fin.walls ? `Стени: <b>${esc(fin.walls.name)}</b>.` : ''}</p>` : ''}
+      ${planSvg(doc, r)}
+      ${ops ? `<h3 style="margin:6px 0 0">Врати и прозорци</h3><table><thead><tr><th>Вид</th><th>Стена</th><th class="r">Ширина</th><th class="r">От началото на стената</th><th></th></tr></thead><tbody>${ops}</tbody></table>` : ''}
+      ${rows ? `<h3 style="margin:10px 0 0">Материали, мебели и уреди</h3><table><thead><tr><th>Какво</th><th>Вид</th><th class="r">Количество</th><th>Размер, см</th>${sched.length ? '<th>Етап</th>' : ''}${prices ? '<th class="r">Сума</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>` : ''}
+      ${r.note ? `<p><b>Бележка:</b> ${esc(r.note)}</p>` : ''}
+      <p style="margin-top:14px;color:#333">Бележки на майстора: ______________________________________________________________</p>
+    </section>`;
+  }).join('');
+  const st = sched.length ? `<section><h1 style="margin:0 0 6px">Етапи</h1><table><thead><tr><th>#</th><th>Етап</th><th>От</th><th>До</th><th>Майстор</th></tr></thead><tbody>${sched.map((x, k) => { const c = (doc.contractors || []).find((q) => q.id === x.s.crewId);
+    return `<tr><td>${k + 1}</td><td>${esc(x.s.name)}${x.s.status === 'done' ? ' ✓' : ''}</td><td>${x.start.toLocaleDateString('bg-BG')}</td><td>${x.end.toLocaleDateString('bg-BG')}</td><td>${c ? esc(c.name) + (c.phone ? ' · ' + esc(c.phone) : '') : ''}</td></tr>`; }).join('')}</tbody></table></section>` : '';
+  printHtml('За майстора · ' + (doc.name || ''), pages + st);
 }
