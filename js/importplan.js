@@ -1,8 +1,8 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611290026';
-import { num, polyArea, inPoly } from './model.js?v=2611290026';
-import * as B from './backend.js?v=2611290026';
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611290104';
+import { num, polyArea, inPoly } from './model.js?v=2611290104';
+import * as B from './backend.js?v=2611290104';
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');
@@ -318,7 +318,7 @@ export function ImportModal({ onClose, onAdd }) {
         </svg>
       </div>
       <div class="imp-list">
-        ${B.cloud ? html`<button class="btn pri" onClick=${runAI} disabled=${aiBusy}>${aiBusy ? 'Разчитам… (до минута)' : '✨ Разчети с AI (имена и размери)'}</button>` : null}
+        ${B.cloud ? html`<button class="btn pri" onClick=${runAI} disabled=${aiBusy}>${aiBusy ? 'Разчитам… (до минута)' : html`${I.sparkles()} Разчети с AI (имена и размери)`}</button>` : null}
         <div class="box">
           <div class="box-h">1. Мащаб</div>
           ${selRoom && !selRoom.realW ? html`

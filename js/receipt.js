@@ -1,9 +1,9 @@
 // Сканиране на касови бележки: разпознаване на текста в браузъра (Tesseract.js, без ключове и без сървър),
 // разчитане на редовете с цени и свързване с позициите от проекта.
 import { html, useState } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290026';
-import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611290026';
-import { I, Modal, toast, NumIn } from './ui.js?v=2611290026';
+import * as B from './backend.js?v=2611290104';
+import { uid, eff, effQty, newItem, num, money, todayStr } from './model.js?v=2611290104';
+import { I, Modal, toast, NumIn } from './ui.js?v=2611290104';
 
 const OCR = new URL('../vendor/ocr/', import.meta.url).href;
 let workerP = null;
@@ -139,7 +139,7 @@ export function ReceiptModal({ doc, mut, pid, room, onClose }) {
     : html`<button class="btn" onClick=${onClose}>Затвори</button>`;
   return html`<${Modal} title="Касова бележка" wide onClose=${onClose} footer=${footer}>
     ${step === 'pick' ? html`<span class="mu" style="font-size:13px">Снимай бележката отгоре, изправена и при добра светлина. Текстът се разчита тук, в браузъра. Снимката не се праща никъде освен в твоя проект.</span>
-      <div class="actions"><label class="btn pri" style="cursor:pointer">📷 Снимай бележката<input type="file" accept="image/*" capture="environment" class="sr" onChange=${(e) => run(e.target.files[0])}/></label>
+      <div class="actions"><label class="btn pri" style="cursor:pointer">${I.cam()} Снимай бележката<input type="file" accept="image/*" capture="environment" class="sr" onChange=${(e) => run(e.target.files[0])}/></label>
         <label class="btn" style="cursor:pointer">Избери снимка<input type="file" accept="image/*" class="sr" onChange=${(e) => run(e.target.files[0])}/></label></div>` : null}
     ${step === 'busy' || step === 'saving' ? html`<div style="display:grid;gap:8px"><span>${step === 'saving' ? 'Записвам…' : prog.s}</span><div class="rc-bar"><i style=${{ width: Math.round((step === 'saving' ? 1 : prog.p) * 100) + '%' }}></i></div></div>` : null}
     ${step === 'rows' && r ? html`
@@ -169,9 +169,9 @@ export function Receipts({ doc, mut, canEdit, hp, pid, room }) {
   const total = list.reduce((a, x) => a + (Number(x.total) || 0), 0);
   const show = async (x) => { try { const u = await B.photoUrl(x); const w = window.open(); if (w) w.document.write(`<img src="${u}" style="max-width:100%">`); } catch (e) { toast(e.message); } };
   return html`<div class="box" style="gap:6px">
-    <div class="box-h"><span>🧾 Касови бележки${list.length ? html` <span class="mu" style="font-weight:500">· ${list.length}${!hp ? ' · ' + money(total, doc) : ''}</span>` : null}</span>
+    <div class="box-h"><span class="row" style="gap:7px">${I.receipt()} Касови бележки${list.length ? html` <span class="mu" style="font-weight:500">· ${list.length}${!hp ? ' · ' + money(total, doc) : ''}</span>` : null}</span>
       <span class="row" style="gap:6px">${list.length ? html`<button class="btn sm ghost" onClick=${() => setOpen(!open)}>${open ? 'Скрий' : 'Покажи'}</button>` : null}
-      ${canEdit ? html`<button class="btn sm pri" onClick=${() => setModal(true)}>📷 Сканирай</button>` : null}</span></div>
+      ${canEdit ? html`<button class="btn sm pri" onClick=${() => setModal(true)}>${I.cam()} Сканирай</button>` : null}</span></div>
     ${!list.length ? html`<span class="mu" style="font-size:12.5px">Снимай бележката от магазина. Редовете с цени се разчитат сами и обновяват бюджета.</span>` : null}
     ${open ? list.map((x) => html`<div class="row" style="font-size:13px"><span class="grow">${new Date((x.t || todayStr()) + 'T12:00:00').toLocaleDateString('bg-BG')} · ${x.store || 'магазин'} · ${x.n} реда</span>
       ${!hp ? html`<b class="num">${money(Number(x.total) || 0, doc)}</b>` : null}

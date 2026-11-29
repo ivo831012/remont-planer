@@ -1,8 +1,8 @@
 // Оферти от майстори по линк: заявка (само текст, без достъп до проекта), публична форма и сравнение.
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290026';
-import { roomArea, wallArea, num, money, uid, addDays, pointCount } from './model.js?v=2611290026';
-import { I, Modal, toast, TextIn, NumIn } from './ui.js?v=2611290026';
+import * as B from './backend.js?v=2611290104';
+import { roomArea, wallArea, num, money, uid, addDays, pointCount } from './model.js?v=2611290104';
+import { I, Modal, toast, TextIn, NumIn } from './ui.js?v=2611290104';
 
 const linkOf = (tok) => location.origin + location.pathname + '#/offer/' + tok;
 const share = async (tok, title) => {
@@ -45,7 +45,7 @@ export function Offers({ doc, mut, pid, canEdit, hp }) {
     toast(`${o.name} е добавен в майсторите с ${money(Number(o.price) || 0, doc)}.`, 4000);
   };
   return html`<div class="box">
-    <div class="box-h">Оферти по линк<span class="row" style="gap:6px">${list && list.length ? html`<button class="btn sm" onClick=${load} title="Опресни">↻</button>` : null}<button class="btn sm pri" onClick=${() => setModal(true)}>${I.plus()} Поискай оферта</button></span></div>
+    <div class="box-h">Оферти по линк<span class="row" style="gap:6px">${list && list.length ? html`<button class="btn sm" onClick=${load} title="Опресни" aria-label="Опресни">${I.refresh()}</button>` : null}<button class="btn sm pri" onClick=${() => setModal(true)}>${I.plus()} Поискай оферта</button></span></div>
     ${err ? html`<div class="err" style="font-size:12.5px">${err}</div>` : null}
     ${list && !list.length && !err ? html`<span class="mu" style="font-size:12.5px">Създай линк за работата (напр. „Плочки в банята“) и го прати на няколко майстори. Те пращат цена и срок без регистрация, а ти ги сравняваш тук.</span>` : null}
     ${(list || []).map((r) => { const min = r.offers.length ? Math.min(...r.offers.map((o) => Number(o.price) || 0)) : null;

@@ -1,20 +1,22 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290026';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290026';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290026';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290026';
-import { CalcModal } from './matcalc.js?v=2611290026';
-import { AddRoomModal } from './addroom.js?v=2611290026';
-import { fitRooms } from './fitrooms.js?v=2611290026';
-import { layoutRooms } from './overview.js?v=2611290026';
-import { Plan2D } from './plan2d.js?v=2611290026';
-import { ImportModal } from './importplan.js?v=2611290026';
-import { KitchenModal } from './kitchen.js?v=2611290026';
-import { Overview } from './overview.js?v=2611290026';
-import { BudgetModal } from './budget.js?v=2611290026';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290026';
-import { go, toggleTheme, roleName } from './app.js?v=2611290026';
+import * as B from './backend.js?v=2611290104';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290104';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290104';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290104';
+import { CalcModal } from './matcalc.js?v=2611290104';
+import { AddRoomModal } from './addroom.js?v=2611290104';
+import { fitRooms } from './fitrooms.js?v=2611290104';
+import { layoutRooms } from './overview.js?v=2611290104';
+import { Plan2D } from './plan2d.js?v=2611290104';
+import { ImportModal } from './importplan.js?v=2611290104';
+import { KitchenModal } from './kitchen.js?v=2611290104';
+import { Overview } from './overview.js?v=2611290104';
+import { BudgetModal } from './budget.js?v=2611290104';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611290104';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611290104';
+import { ReceiptModal } from './receipt.js?v=2611290104';
+import { go, toggleTheme, roleName } from './app.js?v=2611290104';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc0] = useState(null);
@@ -24,7 +26,12 @@ export function Workspace({ pid, user }) {
   const [err, setErr] = useState('');
   const [roomId, setRoomId] = useState(null);
   const [selId, setSelId] = useState(null);
-  const [view, setView] = useState('plan'); // за телефон
+  const [sec, setSec0] = useState(() => { try { return sessionStorage.getItem('rp.sec.' + pid) || 'plan'; } catch (e) { return 'plan'; } }); // раздел: plan, costs, reno, docs
+  const setSec = (v) => { setSec0(v); setSheet(false); setAddOpen(false); try { sessionStorage.setItem('rp.sec.' + pid, v); } catch (e) { /* */ } };
+  const [ctab, setCtab] = useState('budget');
+  const [addOpen, setAddOpen] = useState(false);
+  const [addInit, setAddInit] = useState(null);
+  const setView = () => {};
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState('details');
   const [mode, setMode] = useState('2d');
@@ -189,7 +196,7 @@ export function Workspace({ pid, user }) {
     setRoomId(made[0].id); setSelId(null); setMode('all'); setModal(null); toast(`Добавих ${made.length} стаи. Провери вратите и прозорците във всяка.`, 4500);
   };
   const selectFromPlan = (id) => { if (narrow && doc.items.some((i) => i.id === id)) { setSelId(id); setTab('details'); } else select(id); };
-  const select = (id) => { setSelId(id); setTab('details'); if (narrow && id) setSheet(true); };
+  const select = (id) => { if (id && sec !== 'plan' && sec !== 'costs' && doc.items.some((i) => i.id === id)) setSec('costs'); setSelId(id); setTab('details'); if (narrow && id) setSheet(true); };
 
   const refreshPrices = async () => {
     if (!B.cloud) { toast('Обновяването на цените работи след свързване на облака.'); return; }
@@ -225,13 +232,13 @@ export function Workspace({ pid, user }) {
     <div class="list-h">
       <div class="seg"><button class=${scope === 'room' ? 'on' : ''} onClick=${() => setScope('room')}>${room ? room.name : 'Стая'}</button><button class=${scope === 'all' ? 'on' : ''} onClick=${() => setScope('all')}>Всички</button></div>
       <span class="grow"></span>
-      ${canEdit ? html`<button class="btn pri sm" onClick=${() => setModal('add')}>${I.plus()} Добави</button>` : null}
+      ${canEdit ? html`<button class="btn sm" onClick=${() => setModal('add')}>${I.plus()} Позиция</button>` : null}
     </div>
     <div class="list-body">
       ${groups.length === 0 ? html`<div class="empty">${I.sofa()}<span>Още няма позиции${scope === 'room' ? ' в тази стая' : ''}.</span>${canEdit ? html`<button class="btn sm" onClick=${() => setModal('add')}>${I.plus()} Добави разход</button>` : null}</div>` : null}
       ${groups.map((g) => html`<div class="grp-h"><span>${g.name}</span><span class="num">${m(g.items.reduce((a, i) => a + itemTotal(i, doc), 0))}</span></div>
         ${g.items.map((it) => { const e = eff(it), st = statusOf(it.status), eta = itemEta(it);
-          return html`<button class=${'it' + (selId === it.id ? ' on' : '')} onClick=${() => { if (it.roomId !== room?.id) setRoomId(it.roomId); if (mode === 'all') setMode('2d'); select(it.id); }}>
+          return html`<button class=${'it' + (selId === it.id ? ' on' : '')} onClick=${() => { if (it.roomId && it.roomId !== room?.id) setRoomId(it.roomId); select(it.id); }}>
             <span class="it-n">${e.name}${it.variants?.length > 1 ? html` <small class="mu">(${it.variants.length} вар.)</small>` : null}</span>
             <span class="it-p num">${m(itemTotal(it, doc))}</span>
             <span class="it-m">${flagged[it.id] === 'bad' ? html`<i class="dot"></i>` : null}${[e.store, scope === 'all' ? doc.rooms.find((r) => r.id === it.roomId)?.name || 'Целия апартамент' : '', it.status === 'delivered' ? 'доставено' : eta ? fDate(eta) : ''].filter(Boolean).join(' · ')}</span>
@@ -241,15 +248,22 @@ export function Workspace({ pid, user }) {
     <div class="list-f"><span>Общо</span><span class="num">${m(listTotal)}</span></div>
   </aside>`;
 
+  const roomTabs = html`<nav class="rooms" aria-label="Стаи">
+      ${doc.rooms.length > 1 ? html`<button class=${'rtab' + (mode === 'all' ? ' on' : '')} onClick=${() => { if (mode !== 'all') setAll3d(mode === '3d'); setMode('all'); setSelId(null); }}>${I.grid()} Всички</button>` : null}
+      ${doc.rooms.map((r) => html`<button class=${'rtab' + (mode !== 'all' && r.id === room?.id ? ' on' : '')} onClick=${() => { setRoomId(r.id); setSelId(null); if (mode === 'all') setMode(all3d ? '3d' : '2d'); }}>${r.name}<small>${num(roomArea(r), 1)}</small></button>`)}
+      ${canEdit ? html`<button class="rtab addr" onClick=${addRoom} aria-label="Добави стая" title="Нова стая">${I.plus()}</button>` : null}
+    </nav>`;
+  const is3d = mode === 'all' ? all3d : mode === '3d';
+  const set3d = (v) => { if (mode === 'all') setAll3d(v); else setMode(v ? '3d' : '2d'); };
   const Stage = html`<section class="stage">
     <div class="stage-h">
-      <div class="seg">${doc.rooms.length > 1 ? html`<button class=${mode === 'all' ? 'on' : ''} onClick=${() => setMode('all')} title="Целият имот">${I.plan()} Всички стаи</button>` : null}<button class=${mode === '2d' ? 'on' : ''} onClick=${() => setMode('2d')}>2D план</button><button class=${mode === '3d' ? 'on' : ''} onClick=${() => setMode('3d')}>${I.cube()} 3D</button></div>
-      ${mode === 'all' && doc.rooms.length > 1 ? html`<div class="seg sm"><button class=${!all3d ? 'on' : ''} onClick=${() => setAll3d(false)}>2D</button><button class=${all3d ? 'on' : ''} onClick=${() => setAll3d(true)}>${I.cube()} 3D</button></div>` : null}
-      ${canEdit && mode === 'all' && !all3d ? html`<button class="btn sm" onClick=${addRoom}>${I.plus()} Нова стая</button>` : null}
-      ${canEdit && mode === 'all' && !all3d && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">✨ Изравни стаите</button>` : null}
-
+      ${roomTabs}
+      <div class="seg"><button class=${!is3d ? 'on' : ''} onClick=${() => set3d(false)}>${I.square()} 2D</button><button class=${is3d ? 'on' : ''} onClick=${() => set3d(true)}>${I.cube()} 3D</button></div>
+    </div>
+    <div class="stage-sub">
+      ${mode === 'all' ? html`<span class="mu">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()}</span>` : null}
       <span class="grow"></span>
-      ${mode === 'all' ? html`<span class="mu" style="font-size:12.5px">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu" style="font-size:12.5px">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()} · мрежа 10 см</span>` : null}
+      ${canEdit && mode === 'all' && !all3d && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">${I.wand()} Изравни стаите</button>` : null}
     </div>
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
@@ -259,40 +273,53 @@ export function Workspace({ pid, user }) {
           onOpenRoom=${(id) => { setRoomId(id); setSelId(null); }} onMoveRooms=${moveRooms} onPoints=${(fn) => mut((d) => fn(d.rooms.find((r) => r.id === room.id)))} shapeEdit=${shapeEdit} onShapeEdit=${setShapeEdit} onShape=${shapeMut}/>`
         : html`<${View3D} key="one" doc=${doc} room=${room}/>`}
       ${mode === 'all' && doc.rooms.length > 1 && !all3d ? html`<div class="hint desk-only">Натисни стая, за да я отвориш.${canEdit ? ' Влачи я, за да я наместиш до съседните.' : ''}</div>` : null}
-      ${room && mode === '2d' && !shapeEdit && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
+      ${room && mode === '2d' && !shapeEdit && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел с „Добави“ и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
+      ${narrow && mode !== 'all' && room ? html`<button class="btn sm roomb" onClick=${() => { setSelId('room'); setSheet(true); }}>${I.plan()} ${room.name}</button>` : null}
     </div>
     ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => firstSignal.item && select(firstSignal.item)}>${I.info()} ${firstSignal.text}${roomSignals.length > 1 ? ` (и още ${roomSignals.length - 1})` : ''}</div>` : null}
   </section>`;
 
-  const Side = html`<${SidePanel} ...${{ doc, room, selId, tab, setTab, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, onClose: () => setSheet(false), addRoom, setModal, onShapeEdit: () => { setMode('2d'); setSelId(null); setShapeEdit(true); if (narrow) { setSheet(false); setView('plan'); } } }}/>`;
+  const SP = { doc, room, selId, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, addRoom, setModal,
+    onShapeEdit: () => { setSec('plan'); setMode('2d'); setSelId(null); setShapeEdit(true); setSheet(false); } };
+  const itemSel = selId && doc.items.some((i) => i.id === selId);
+  const Side = html`<${SidePanel} ...${SP} onClose=${() => { setSheet(false); if (sec === 'costs') setSelId(null); }} back=${sec === 'costs' && itemSel && !narrow ? () => setSelId(null) : null}/>`;
+  const openItem = (id) => { const it = doc.items.find((i) => i.id === id); if (!it) return; if (it.roomId) setRoomId(it.roomId); select(it.id); };
+  const SecP = { ...SP, ctab, setCtab, onOpenItem: openItem, onOpenCrew: () => setSec('reno') };
 
   const parts = CATS.map((c) => ({ v: calc.byCat[c.id] || 0, c: c.color }));
   const readyIn = calc.ready ? daysFromNow(calc.ready) : 0;
+  const SECS = [['plan', 'План', I.logo], ['costs', 'Разходи', I.wallet], ['reno', 'Ремонт', I.hammer], ['docs', 'Документи', I.doc]];
+  const onAdd = async (k, files) => {
+    if (k === 'link' || k === 'item' || k === 'work') { setAddInit(k); setModal('add'); }
+    else if (k === 'calc') setModal('calc');
+    else if (k === 'kitchen') { setSec('plan'); setModal('kitchen'); }
+    else if (k === 'room') { setSec('plan'); setModal('addroom'); }
+    else if (k === 'import') { setSec('plan'); setModal('import'); }
+    else if (k === 'receipt') setModal('receipt');
+    else if (k === 'photo' && files && room) { toast('Качвам снимките…'); try { await addPhotos({ doc: docRef.current, mut, pid }, room.id, files, 'progress'); toast(files.length === 1 ? 'Снимката е добавена към ' + room.name + '.' : `${files.length} снимки са добавени към ${room.name}.`); } catch (e) { toast(e.message, 4500); } }
+  };
+  const addBtn = canEdit ? html`<div class="addwrap"><button class=${'btn pri addbtn' + (addOpen ? ' open' : '')} onClick=${() => setAddOpen(!addOpen)} aria-haspopup="menu" aria-expanded=${addOpen}>${I.plus()}<span class="lbl">Добави</span></button>
+    ${addOpen ? html`<${AddMenu} room=${room} canPhoto=${canEdit} onClose=${() => setAddOpen(false)} onPick=${onAdd}/>` : null}</div>` : null;
 
-  return html`<div class="ws">
+  return html`<div class=${'ws sec-' + sec}>
     <header class="top">
-      <button class="btn icon ghost" onClick=${() => { flush(); go('#/'); }} aria-label="Към проектите"><span class="brand-mark" style="width:30px;height:30px">${I.logo()}</span></button>
+      <button class="logo-b" onClick=${() => { flush(); go('#/'); }} aria-label="Към проектите" title="Всички проекти">${I.logo()}</button>
       <button class="top-title" onClick=${() => canEdit && setModal('settings')}>
         <b>${doc.name}</b>
         <span>${doc.rooms.length} ${doc.rooms.length === 1 ? 'стая' : 'стаи'} · ${num(calc.area, 1)} м²${meta.role !== 'owner' ? ' · ' + roleName(meta.role) : ''} ${canEdit ? html`<span class=${'sync ' + sync}><i></i>${sync === 'saving' ? 'записва…' : sync === 'err' ? 'не е записано' : B.cloud ? 'записано' : 'на устройството'}</span>` : null}</span>
       </button>
-      <nav class="rooms" aria-label="Стаи">
-        ${doc.rooms.map((r) => html`<button class=${'rtab' + (r.id === room?.id ? ' on' : '')} onClick=${() => { setRoomId(r.id); setSelId(null); if (mode === 'all') setMode('2d'); }}>${r.name}<small>${num(roomArea(r), 1)}</small></button>`)}
-        ${canEdit ? html`<button class="rtab addr" onClick=${addRoom} aria-label="Добави стая">${I.plus()} Стая</button>` : null}
-      </nav>
+      <nav class="secnav" aria-label="Раздели">${SECS.map(([k, n, ic]) => html`<button class=${'navb' + (sec === k ? ' on' : '')} onClick=${() => setSec(k)} aria-current=${sec === k ? 'page' : null}>${ic()}<span>${n}</span></button>`)}</nav>
+      <span class="grow"></span>
       <div class="top-actions">
-        ${canEdit ? html`<span class="undo-g"><button class="btn" onClick=${undo} disabled=${!hist.current.length} title="Отмени последната промяна (Ctrl+Z)" aria-label="Отмени"><span class="ur">↶</span><span class="lbl">Отмени</span></button><button class="btn" onClick=${redo} disabled=${!future.current.length} title="Върни отменената промяна (Ctrl+Y)" aria-label="Върни"><span class="ur">↷</span><span class="lbl">Върни</span></button></span>` : null}
-        ${canEdit ? html`<button class="btn desk-only" onClick=${() => setModal('import')} title="Качи схема">${I.upload()}<span class="lbl">Качи схема</span></button>` : null}
-        ${canEdit && !hp ? html`<button class="btn desk-only" onClick=${refreshPrices} title="Обнови цените">${I.refresh()}<span class="lbl">Обнови цените</span></button>` : null}
-        ${meta.role === 'owner' ? html`<button class="btn pri" onClick=${() => setModal('share')} title="Сподели">${I.share()}<span class="lbl">Сподели</span></button>` : null}
+        ${canEdit ? html`<button class="btn ghost icon" onClick=${undo} disabled=${!hist.current.length} title="Отмени (Ctrl+Z)" aria-label="Отмени">${I.undo()}</button><button class="btn ghost icon" onClick=${redo} disabled=${!future.current.length} title="Върни (Ctrl+Y)" aria-label="Върни">${I.redo()}</button>` : null}
+        ${meta.role === 'owner' ? html`<button class="btn shareb" onClick=${() => setModal('share')} title="Сподели">${I.share()}<span class="lbl">Сподели</span></button>` : null}
+        <span class="desk-add">${!narrow ? addBtn : null}</span>
         <div class="menu">
           <button class="btn icon ghost" onClick=${() => setMenu(!menu)} aria-label="Още">${I.more()}</button>
           ${menu ? html`<div class="menu-pop" onClick=${() => setMenu(false)}>
             ${B.cloud ? html`<div class="mu">${user.email}</div>` : null}
             ${canEdit ? html`<button onClick=${() => setModal('settings')}>${I.edit()} Име и бюджет</button>` : null}
-            ${canEdit ? html`<button class="mob-only" onClick=${() => setModal('import')}>${I.upload()} Качи схема</button>` : null}
-            ${canEdit && !hp ? html`<button class="mob-only" onClick=${refreshPrices}>${I.refresh()} Обнови цените</button>` : null}
-            <button onClick=${() => { setTab('more'); setView('more'); }}>${I.down()} Експорт в Excel или PDF</button>
+            ${canEdit && !hp ? html`<button onClick=${refreshPrices}>${I.refresh()} Обнови цените от магазините</button>` : null}
             <button onClick=${toggleTheme}>${I.moon()} Светла или тъмна тема</button>
             <button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>
             ${meta.role !== 'owner' && B.cloud ? html`<button onClick=${async () => { if (confirm('Да напусна ли този проект? Ще трябва нов линк, за да го видиш пак.')) { await B.leaveProject(pid); go('#/'); } }}>${I.out()} Напусни проекта</button>` : null}
@@ -303,42 +330,47 @@ export function Workspace({ pid, user }) {
     </header>
 
     <section class="kpis">
-      <button class="kpi" onClick=${() => (hp ? canEdit && setModal('settings') : setModal('budget'))} title="Разбивка на разходите">
+      <button class="kpi" onClick=${() => { if (hp) { canEdit && setModal('settings'); return; } setSec('costs'); setCtab('budget'); setSelId(null); }} title="Разбивка на разходите">
         <${Donut} parts=${parts}/>
         <div class="kpi-b"><span class="kpi-l">Бюджет ${hp ? '' : doc.budget ? money(doc.budget, doc) : ''}</span>
           <span class="kpi-v num">${m(calc.total)}</span>
           <span class=${'kpi-s' + (over ? ' bad' : '')} style=${over ? 'color:var(--bad);font-weight:700' : ''}>${hp ? 'цените са скрити' : !doc.budget ? 'задай бюджет' : over ? `над бюджета с ${money(calc.total - doc.budget, doc)}` : `остават ${money(doc.budget - calc.total, doc)}`}</span></div>
       </button>
-      <button class="kpi" onClick=${() => { setTab('timeline'); if (narrow) setView('more'); }}>
+      <button class="kpi" onClick=${() => setSec('reno')}>
+        <span class="tl b lg">${I.calclock()}</span>
         <div class="kpi-b"><span class="kpi-l">Готово до</span>
           <span class="kpi-v">${calc.ready ? fDateLong(calc.ready) : 'всичко е тук'}</span>
           <span class="kpi-s">${calc.readyItem ? `чака се ${eff(calc.readyItem).name} (${Math.max(0, readyIn)} дни)` : 'няма чакащи доставки'}</span></div>
       </button>
-      <button class="kpi dark" onClick=${() => anyBad && anyBad.item && (() => { const it = doc.items.find((i) => i.id === anyBad.item); if (it) { setRoomId(it.roomId); select(it.id); } })()}>
-        <div class="kpi-b"><span class="kpi-l row" style="gap:5px"><span style="width:13px;height:13px;display:inline-flex">${I.bell()}</span> Сигнали</span>
+      <button class="kpi dark" onClick=${() => anyBad && anyBad.item && (() => { const it = doc.items.find((i) => i.id === anyBad.item); if (it) { setSec('plan'); setRoomId(it.roomId); if (mode === 'all') setMode('2d'); select(it.id); } })()}>
+        <span class="tl lg kpi-ic">${I.bell()}</span>
+        <div class="kpi-b"><span class="kpi-l">Сигнали</span>
           <span class="kpi-v">${calc.signals.length || 'няма'}</span>
           <span class="kpi-s">${anyBad ? anyBad.text : 'всичко изглежда наред'}</span></div>
       </button>
     </section>
 
-    <div class=${'main' + (sheet && narrow ? ' sheet' : '')} data-view=${view}>
-      ${List}${Stage}${Side}
+    <div class=${'main' + (sheet && narrow ? ' sheet' : '') + (sec === 'costs' && itemSel ? ' has-sel' : '')}>
+      ${sec === 'plan' ? html`${Stage}${Side}` : null}
+      ${sec === 'costs' ? html`${List}${itemSel ? Side : html`<${CostsPane} ...${SecP}/>`}` : null}
+      ${sec === 'reno' ? html`<${RenoPage} ...${SecP}/>${narrow && itemSel ? Side : null}` : null}
+      ${sec === 'docs' ? html`<${DocsPage} ...${SecP}/>` : null}
     </div>
 
     <nav class="bnav">
-      <button class=${view === 'plan' ? 'on' : ''} onClick=${() => { setView('plan'); setSheet(false); }}>${I.plan()}План</button>
-      <button class=${view === 'list' ? 'on' : ''} onClick=${() => { setView('list'); setSheet(false); }}>${I.list()}Позиции</button>
-      <button class=${view === 'more' ? 'on' : ''} onClick=${() => { setView('more'); setSheet(false); if (tab === 'details') setTab('timeline'); }}>${I.more()}Още</button>
+      ${SECS.slice(0, 2).map(([k, n, ic]) => html`<button class=${sec === k ? 'on' : ''} onClick=${() => setSec(k)}>${ic()}${n}</button>`)}
+      ${canEdit ? html`<div class="bnav-add">${narrow ? addBtn : null}</div>` : html`<span></span>`}
+      ${SECS.slice(2).map(([k, n, ic]) => html`<button class=${sec === k ? 'on' : ''} onClick=${() => setSec(k)}>${ic()}${n}</button>`)}
     </nav>
 
-    ${modal === 'add' ? html`<${AddItemModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr) => { addItems(arr); setModal(null); }} onKitchen=${canEdit && room ? () => setModal('kitchen') : null} onCalc=${canEdit && doc.rooms.length ? () => setModal('calc') : null}/>` : null}
+    ${modal === 'add' ? html`<${AddItemModal} doc=${doc} room=${room} init=${addInit} onClose=${() => { setModal(null); setAddInit(null); }} onAdd=${(arr) => { addItems(arr); setModal(null); setAddInit(null); }} onKitchen=${canEdit && room ? () => setModal('kitchen') : null} onCalc=${canEdit && doc.rooms.length ? () => setModal('calc') : null}/>` : null}
     ${modal === 'kitchen' && room ? html`<${KitchenModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onApply=${(arr) => { mut((d) => { d.items = d.items.filter((i) => !(i.roomId === room.id && i.group === 'kitchen')); arr.forEach((p) => d.items.push(newItem(p))); }); setModal(null); setMode('2d'); setSelId(null); toast(`Наредих кухнята: ${arr.length} позиции. Всяка може да се мести и сменя.`, 4500); }}/>` : null}
     ${modal === 'budget' ? html`<${BudgetModal} doc=${doc} onClose=${() => setModal(null)} onEditBudget=${canEdit ? () => setModal('settings') : null}
-      onOpenItem=${(id) => { const it = doc.items.find((i) => i.id === id); setModal(null); if (!it) return; if (it.roomId) { setRoomId(it.roomId); if (mode === 'all') setMode('2d'); } select(it.id); }}
-      onOpenCrew=${() => { setModal(null); setTab('crew'); if (narrow) setView('more'); }}/>` : null}
+      onOpenItem=${(id) => { setModal(null); openItem(id); }} onOpenCrew=${() => { setModal(null); setSec('reno'); }}/>` : null}
     ${modal === 'calc' ? html`<${CalcModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr, more) => { addItems(arr); toast(`Добавих „${arr[0].name}“ в разходите.`); if (!more) setModal(null); }}/>` : null}
     ${modal === 'addroom' ? html`<${AddRoomModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${addRoomAt} onImport=${() => setModal('import')}/>` : null}
     ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
+    ${modal === 'receipt' ? html`<${ReceiptModal} doc=${doc} mut=${mut} pid=${pid} room=${room} onClose=${() => setModal(null)}/>` : null}
     ${modal === 'share' ? html`<${ShareModal} pid=${pid} doc=${doc} onClose=${() => setModal(null)}/>` : null}
     ${modal === 'settings' ? html`<${SettingsModal} doc=${doc} mut=${mut} isOwner=${meta.role === 'owner'} onDelete=${async () => { await B.deleteProject(pid); pending.current = null; go('#/'); }} onClose=${() => setModal(null)}/>` : null}
   </div>`;
@@ -357,7 +389,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611290026').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611290104').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
@@ -378,9 +410,9 @@ function View3D({ doc, room, all, onPick }) {
   useEffect(() => { if (inst.current) { try { inst.current.update(doc, room, lastRoom.current !== room.id); } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } lastRoom.current = room.id; } }, [doc, room]);
   if (err) return html`<div class="empty">${err}</div>`;
   return html`<div class="view3d" ref=${ref}></div>
-    <button class=${'btn walkb noprint' + (walk ? ' pri' : '')} onClick=${() => setWalk(!walk)}>${walk ? 'Изход от разходката' : '🚶 Разходка'}</button>
-    <button class="btn sm q3d noprint" title="Високо: меки сенки и засенчване в ъглите. Бързо: за по-слаби телефони." onClick=${() => { const n = q === 'hi' ? 'lo' : 'hi'; setQ(n); inst.current && inst.current.setQuality && inst.current.setQuality(n); }}>${q === 'hi' ? '✨ Качество: високо' : '⚡ Качество: бързо'}</button>
-    <button class="btn sm l3d noprint" title="Час от деня и лампи" onClick=${() => setLtOpen(!ltOpen)}>${lt.hour == null ? '☀ Светлина' : (night ? '🌙 ' : '☀ ') + hh(lt.hour)}</button>
+    <button class=${'btn walkb noprint' + (walk ? ' pri' : '')} onClick=${() => setWalk(!walk)}>${walk ? html`${I.x()} Изход от разходката` : html`${I.walk()} Разходка`}</button>
+    <button class="btn sm q3d noprint" title="Високо: меки сенки и засенчване в ъглите. Бързо: за по-слаби телефони." onClick=${() => { const n = q === 'hi' ? 'lo' : 'hi'; setQ(n); inst.current && inst.current.setQuality && inst.current.setQuality(n); }}>${q === 'hi' ? html`${I.sparkles()} Качество: високо` : html`${I.gauge()} Качество: бързо`}</button>
+    <button class="btn sm l3d noprint" title="Час от деня и лампи" onClick=${() => setLtOpen(!ltOpen)}>${lt.hour == null ? html`${I.sun()} Светлина` : html`${night ? I.moon() : I.sun()} ${hh(lt.hour)}`}</button>
     ${ltOpen ? html`<div class="l3d-p noprint">
       <div class="row"><b class="grow">Час от деня</b><span>${lt.hour == null ? 'обичайна' : hh(lt.hour)}</span></div>
       <input type="range" min="5" max="23" step="0.5" value=${lt.hour == null ? 13 : lt.hour} onInput=${(e) => L({ hour: Number(e.target.value) })}/>

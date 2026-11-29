@@ -1,8 +1,8 @@
 // Разбивка на бюджета: по категории или по стаи; клик на група показва отделните позиции.
 import { html, useState } from '../vendor/preact-htm.js';
-import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num } from './model.js?v=2611290026';
-import { Modal } from './ui.js?v=2611290026';
-import { printBudget } from './printout.js?v=2611290026';
+import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num } from './model.js?v=2611290104';
+import { Modal, I } from './ui.js?v=2611290104';
+import { printBudget } from './printout.js?v=2611290104';
 
 export function budgetRows(doc) {
   const roomName = (id) => (doc.rooms.find((r) => r.id === id) || {}).name || 'Целия апартамент';
@@ -32,6 +32,9 @@ export function groupRows(doc, rows, by) {
 }
 
 export function BudgetModal({ doc, onClose, onEditBudget, onOpenItem, onOpenCrew }) {
+  return html`<${Modal} title="Разбивка на бюджета" onClose=${onClose} footer=${html`<button class="btn pri" onClick=${onClose}>Затвори</button>`}><${BudgetView} doc=${doc} onEditBudget=${onEditBudget} onOpenItem=${onOpenItem} onOpenCrew=${onOpenCrew}/><//>`;
+}
+export function BudgetView({ doc, onEditBudget, onOpenItem, onOpenCrew }) {
   const [by, setBy] = useState(() => { try { return localStorage.getItem('rp.budgetBy') || 'cat'; } catch { return 'cat'; } });
   const [open, setOpen] = useState(null);
   const setByS = (v) => { setBy(v); setOpen(null); try { localStorage.setItem('rp.budgetBy', v); } catch {} };
@@ -39,7 +42,7 @@ export function BudgetModal({ doc, onClose, onEditBudget, onOpenItem, onOpenCrew
   const total = groups.reduce((s, g) => s + g.total, 0);
   const M = (v) => money(v, doc);
   const left = (Number(doc.budget) || 0) - total;
-  return html`<${Modal} title="Разбивка на бюджета" onClose=${onClose} footer=${html`<button class="btn" onClick=${() => printBudget(doc, by)}>🖨 Отпечатай</button>${onEditBudget ? html`<button class="btn" onClick=${onEditBudget}>Промени бюджета</button>` : null}<button class="btn pri" onClick=${onClose}>Затвори</button>`}>
+  return html`<div class="bud">
     <div class="bud-top">
       <div><span class="mu">Общо</span><b class="num">${M(total)}</b></div>
       ${doc.budget ? html`<div><span class="mu">Бюджет</span><b class="num">${M(doc.budget)}</b></div>
@@ -54,7 +57,7 @@ export function BudgetModal({ doc, onClose, onEditBudget, onOpenItem, onOpenCrew
           <button class="bud-h" onClick=${() => setOpen(on ? null : g.key)} aria-expanded=${on}>
             <span class="dot" style=${`background:${col}`}></span>
             <span class="bud-n">${g.name}<small class="mu">${g.rows.length} ${g.rows.length === 1 ? 'позиция' : 'позиции'} · ${pct}%</small></span>
-            <b class="num">${M(g.total)}</b><span class="chev">${on ? '▾' : '▸'}</span>
+            <b class="num">${M(g.total)}</b><span class=${'chev' + (on ? ' on' : '')}>${I.chev()}</span>
           </button>
           <div class="bud-pb"><i style=${`width:${pct}%;background:${col}`}></i></div>
           ${on ? html`<div class="bud-rows">${g.rows.map((r) => html`<button class="bud-r" onClick=${() => (r.crew ? onOpenCrew && onOpenCrew(r.crew) : onOpenItem && onOpenItem(r.id))}>
@@ -62,5 +65,6 @@ export function BudgetModal({ doc, onClose, onEditBudget, onOpenItem, onOpenCrew
               <span class="num">${M(r.total)}</span></button>`)}</div>` : null}
         </div>`; })}
     </div>
-  <//>`;
+  ${onEditBudget ? html`<button class="btn sm" style="justify-self:start" onClick=${onEditBudget}>${I.edit()} Промени бюджета</button>` : null}
+  </div>`;
 }

@@ -1,11 +1,11 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall, PTS, ptType, pointCount } from './model.js?v=2611290026';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290026';
-import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290026';
-import { layoutRooms, seg } from './overview.js?v=2611290026';
-import { imageColor } from './imgcolor.js?v=2611290026';
-import { I, NumIn } from './ui.js?v=2611290026';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall, PTS, ptType, pointCount } from './model.js?v=2611290104';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290104';
+import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290104';
+import { layoutRooms, seg } from './overview.js?v=2611290104';
+import { imageColor } from './imgcolor.js?v=2611290104';
+import { I, NumIn } from './ui.js?v=2611290104';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;
@@ -401,7 +401,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     <button class="btn sm pri" onClick=${() => onShapeEdit(false)}>Готово</button>
   </div>
   <div class="shape-hint noprint">Влачи кръгчетата (ъглите) или самите стени. Влачи пода, за да наместиш цялата стая спрямо съседните (залепва за стените им). „+“ добавя ъгъл. Цъкни на дължина, за да я въведеш точно. Мебелите остават на място.</div>`; })() : null}
-  ${!edit && onPoints ? html`<button class=${'btn sm ptbtn noprint' + (pmode ? ' pri' : '')} onClick=${() => { setPmode(!pmode); setPsel(null); if (!pmode) onSelect(null); }}>${pmode ? 'Готово' : '⚡ Ел. и ВиК'}</button>` : null}
+  ${!edit && onPoints ? html`<button class=${'btn sm ptbtn noprint' + (pmode ? ' pri' : '')} onClick=${() => { setPmode(!pmode); setPsel(null); if (!pmode) onSelect(null); }}>${pmode ? html`${I.check()} Готово` : html`${I.bolt()} Ел. и ВиК`}</button>` : null}
   ${pmode && !edit ? html`<div class="ptbar noprint">
     ${!readOnly ? html`<div class="pt-tools">${PTS.map((t) => html`<button class=${'pt-tool ' + t.g + (tool === t.id ? ' on' : '')} onClick=${() => setTool(t.id)} title=${t.name}><i>${t.sym}</i><span>${t.name}</span></button>`)}</div>` : null}
     <div class="pt-info">${selPt ? html`<b>${ptType(selPt.type).name}</b>
@@ -411,9 +411,9 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   </div>` : null}
   ${selItem && !readOnly && !edit && !pmode ? html`<div class="itbar noprint">
     <button class="btn sm" onClick=${() => onRotate(selItem.id)} title="Завърти на 90° (клавиш R)">${I.rot()} Завърти</button>
-    <button class="btn sm" onClick=${() => onWall(selItem.id, 'near')} title="Гърбом към най-близката стена, успоредно на нея (и при коса стена)">⇥ До стената</button>
+    <button class="btn sm" onClick=${() => onWall(selItem.id, 'near')} title="Гърбом към най-близката стена, успоредно на нея (и при коса стена)">${I.wall()} До стената</button>
     <span class="itbar-l">До стена:</span>
-    ${[['n', '↑'], ['e', '→'], ['s', '↓'], ['w', '←']].map(([k, a]) => html`<button class="btn sm icon" onClick=${() => onWall(selItem.id, k)} title=${'Гърбом към ' + { n: 'горната', e: 'дясната', s: 'долната', w: 'лявата' }[k] + ' стена'}>${a}</button>`)}
+    ${[['n', I.arrowU()], ['e', I.arrowR()], ['s', I.arrowD()], ['w', I.arrowL()]].map(([k, a]) => html`<button class="btn sm icon" onClick=${() => onWall(selItem.id, k)} title=${'Гърбом към ' + { n: 'горната', e: 'дясната', s: 'долната', w: 'лявата' }[k] + ' стена'}>${a}</button>`)}
     <button class="btn sm icon danger" onClick=${() => onDelete(selItem.id)} title="Изтрий">${I.trash()}</button>
     <button class="btn sm mob-only" onClick=${onDetails}>Детайли</button>
   </div>` : null}

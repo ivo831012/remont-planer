@@ -1,7 +1,7 @@
 // Етапи на ремонта: какво след какво, колко дни, кой майстор и кои материали трябва да са дошли дотогава.
 import { html, useState } from '../vendor/preact-htm.js';
-import { STAGE_TPL, scheduleStages, stageOf, eff, itemEta, fDate, todayStr, uid } from './model.js?v=2611290026';
-import { I, NumIn, TextIn } from './ui.js?v=2611290026';
+import { STAGE_TPL, scheduleStages, stageOf, eff, itemEta, fDate, todayStr, uid } from './model.js?v=2611290104';
+import { I, NumIn, TextIn } from './ui.js?v=2611290104';
 
 const ST = { todo: ['○', 'Предстои'], doing: ['◐', 'Тече'], done: ['✓', 'Готово'] };
 const NEXT = { todo: 'doing', doing: 'done', done: 'todo' };
@@ -39,7 +39,7 @@ export function Stages({ doc, mut, canEdit, select, setRoomId }) {
       const overdue = st !== 'done' && end.getTime() < now - 864e5;
       return html`<div class=${'stg' + (on ? ' on' : '') + ' ' + st}>
         <div class="stg-h">
-          <button class=${'stg-ck ' + st} disabled=${dis} title=${ST[st][1] + '. Натисни за следващото състояние.'} onClick=${() => cycle(s)}>${ST[st][0]}</button>
+          <button class=${'stg-ck ' + st} disabled=${dis} title=${ST[st][1] + '. Натисни за следващото състояние.'} onClick=${() => cycle(s)}>${st === 'done' ? I.check() : st === 'doing' ? html`<i class="stg-dot"></i>` : null}</button>
           <button class="stg-n" onClick=${() => setOpen(on ? null : s.id)}>
             <span>${k + 1}. ${s.name}<small class="mu">${fDate(start)} – ${fDate(end)} · ${s.days} ${s.days == 1 ? 'ден' : 'дни'}${c ? ' · ' + c.name : ''}</small></span>
             ${late.length ? html`<span class="tag wa" title=${late.map((it) => eff(it).name).join(', ')}>${late.length} закъснява</span>` : overdue ? html`<span class="tag bad">просрочен</span>` : mats.length ? html`<span class="tag mu">${mats.length} мат.</span>` : null}
@@ -59,7 +59,7 @@ export function Stages({ doc, mut, canEdit, select, setRoomId }) {
               return html`<button class="link" style=${'text-align:left;' + (bad ? 'color:var(--wa)' : '')} onClick=${() => { if (it.roomId) setRoomId(it.roomId); select(it.id); }}>${eff(it).name} · ${it.status === 'ordered' ? 'пристига' : 'ако се поръча днес:'} ${fDate(e)}${bad ? ' ⚠' : ''}</button>`; })}</div>`
               : html`<span class="mu" style="font-size:12.5px">Няма. Материалите се свързват сами по името (боя, плочки, ламинат…) или от позицията, поле „Етап“.</span>`}
           </div>
-          ${canEdit ? html`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" disabled=${k === 0} onClick=${() => move(s.id, -1)}>↑ По-рано</button><button class="btn sm" disabled=${k === list.length - 1} onClick=${() => move(s.id, 1)}>↓ По-късно</button><span class="grow"></span><button class="btn sm danger" onClick=${() => del(s.id)}>${I.trash()} Махни</button></div>` : null}
+          ${canEdit ? html`<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm" disabled=${k === 0} onClick=${() => move(s.id, -1)}>${I.arrowU()} По-рано</button><button class="btn sm" disabled=${k === list.length - 1} onClick=${() => move(s.id, 1)}>${I.arrowD()} По-късно</button><span class="grow"></span><button class="btn sm danger" onClick=${() => del(s.id)}>${I.trash()} Махни</button></div>` : null}
         </div>` : null}
       </div>`; })}</div>
     ${canEdit ? html`<button class="btn sm" style="justify-self:start" onClick=${add}>${I.plus()} Етап</button>` : null}
