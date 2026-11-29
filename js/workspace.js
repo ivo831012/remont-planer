@@ -1,20 +1,20 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290006';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290006';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290006';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290006';
-import { CalcModal } from './matcalc.js?v=2611290006';
-import { AddRoomModal } from './addroom.js?v=2611290006';
-import { fitRooms } from './fitrooms.js?v=2611290006';
-import { layoutRooms } from './overview.js?v=2611290006';
-import { Plan2D } from './plan2d.js?v=2611290006';
-import { ImportModal } from './importplan.js?v=2611290006';
-import { KitchenModal } from './kitchen.js?v=2611290006';
-import { Overview } from './overview.js?v=2611290006';
-import { BudgetModal } from './budget.js?v=2611290006';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290006';
-import { go, toggleTheme, roleName } from './app.js?v=2611290006';
+import * as B from './backend.js?v=2611290009';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290009';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290009';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290009';
+import { CalcModal } from './matcalc.js?v=2611290009';
+import { AddRoomModal } from './addroom.js?v=2611290009';
+import { fitRooms } from './fitrooms.js?v=2611290009';
+import { layoutRooms } from './overview.js?v=2611290009';
+import { Plan2D } from './plan2d.js?v=2611290009';
+import { ImportModal } from './importplan.js?v=2611290009';
+import { KitchenModal } from './kitchen.js?v=2611290009';
+import { Overview } from './overview.js?v=2611290009';
+import { BudgetModal } from './budget.js?v=2611290009';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal } from './panels.js?v=2611290009';
+import { go, toggleTheme, roleName } from './app.js?v=2611290009';
 
 export function Workspace({ pid, user }) {
   const [doc, setDoc0] = useState(null);
@@ -63,6 +63,13 @@ export function Workspace({ pid, user }) {
     })();
     return () => { off(); flush(); };
   }, [pid]);
+  // при връщане в раздела (напр. след „+ Планер“ в друг раздел) взимам последната версия, ако тук няма незаписано
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === 'hidden' || pending.current || !docRef.current) return;
+      B.loadProject(pid, meta.hide).then(({ doc: d }) => { if (!d || pending.current) return; if (JSON.stringify(d) !== JSON.stringify(docRef.current)) { (d.items || []).forEach((i) => { i.cat = catOf(i); }); setDoc(d); } }).catch(() => {}); };
+    addEventListener('focus', f); document.addEventListener('visibilitychange', f);
+    return () => { removeEventListener('focus', f); document.removeEventListener('visibilitychange', f); };
+  }, [pid, meta.hide]);
 
   const canEdit = meta.role === 'owner' || meta.role === 'editor';
   const canComment = canEdit || meta.role === 'commenter';
@@ -99,6 +106,15 @@ export function Workspace({ pid, user }) {
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   });
 
+  // маркираната мебел/уред се помни, за да може отметката „+ Планер“ да предложи замяна
+  useEffect(() => {
+    if (!doc || !canEdit) return;
+    const it = selId && doc.items.find((i) => i.id === selId);
+    try {
+      if (it && it.cat !== 'material' && it.cat !== 'work') localStorage.setItem('rp.selTarget', JSON.stringify({ pid, itemId: it.id, t: Date.now() }));
+      else { const o = JSON.parse(localStorage.getItem('rp.selTarget') || 'null'); if (o && o.pid === pid) localStorage.removeItem('rp.selTarget'); }
+    } catch (e) { /* */ }
+  }, [selId]);
   if (err) return html`<div class="auth-form" style="min-height:100vh"><div style="display:grid;gap:12px;max-width:380px"><div class="err">${err}</div><button class="btn" onClick=${() => go('#/')}>Към моите проекти</button></div></div>`;
   if (!doc) return html`<div class="boot">Зареждане на проекта…</div>`;
 
@@ -348,7 +364,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611290006').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611290009').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
