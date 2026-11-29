@@ -1,24 +1,24 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290104';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290104';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290104';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290104';
-import { CalcModal } from './matcalc.js?v=2611290104';
-import { AddRoomModal } from './addroom.js?v=2611290104';
-import { fitRooms } from './fitrooms.js?v=2611290104';
-import { layoutRooms } from './overview.js?v=2611290104';
-import { Plan2D } from './plan2d.js?v=2611290104';
-import { ImportModal } from './importplan.js?v=2611290104';
-import { KitchenModal } from './kitchen.js?v=2611290104';
-import { Overview } from './overview.js?v=2611290104';
-import { BudgetModal } from './budget.js?v=2611290104';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611290104';
-import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611290104';
-import { ReceiptModal } from './receipt.js?v=2611290104';
-import { go, toggleTheme, roleName } from './app.js?v=2611290104';
+import * as B from './backend.js?v=2611290909';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2611290909';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2611290909';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2611290909';
+import { CalcModal } from './matcalc.js?v=2611290909';
+import { AddRoomModal } from './addroom.js?v=2611290909';
+import { fitRooms } from './fitrooms.js?v=2611290909';
+import { layoutRooms } from './overview.js?v=2611290909';
+import { Plan2D } from './plan2d.js?v=2611290909';
+import { ImportModal } from './importplan.js?v=2611290909';
+import { KitchenModal } from './kitchen.js?v=2611290909';
+import { Overview } from './overview.js?v=2611290909';
+import { BudgetModal } from './budget.js?v=2611290909';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2611290909';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2611290909';
+import { ReceiptModal } from './receipt.js?v=2611290909';
+import { go, toggleTheme, roleName } from './app.js?v=2611290909';
 
-export function Workspace({ pid, user }) {
+export function Workspace({ pid, user, pub }) { // pub: код от линк само за разглеждане (без акаунт)
   const [doc, setDoc0] = useState(null);
   const docRef = useRef(null); // винаги последната версия (няколко промени една след друга, напр. качване на снимки)
   const setDoc = (d) => { docRef.current = d; setDoc0(d); };
@@ -52,6 +52,13 @@ export function Workspace({ pid, user }) {
     (async () => {
       try {
         let role = 'owner', hide = false;
+        if (pub) {
+          const r = await B.getPublicView(pub); if (!r || !r.doc) throw new Error('Линкът не е валиден или е спрян.');
+          const doc = { ...r.doc, name: r.doc.name || r.name, rooms: r.doc.rooms || [], items: r.doc.items || [] };
+          doc.items.forEach((i) => { i.cat = catOf(i); });
+          setMeta({ role: 'public', hide: !!r.hide }); setDoc(doc); setRoomId(doc.rooms[0] && doc.rooms[0].id); if (doc.rooms.length > 1) setMode('all');
+          document.title = doc.name + ' · Планер'; return;
+        }
         if (B.cloud) {
           const list = await B.listProjects(); const m = list.find((p) => p.id === pid);
           if (!m) throw new Error('Нямаш достъп до този проект или той е изтрит.');
@@ -72,7 +79,7 @@ export function Workspace({ pid, user }) {
   }, [pid]);
   // при връщане в раздела (напр. след „+ Планер“ в друг раздел) взимам последната версия, ако тук няма незаписано
   useEffect(() => {
-    const f = () => { if (document.visibilityState === 'hidden' || pending.current || !docRef.current) return;
+    const f = () => { if (pub || document.visibilityState === 'hidden' || pending.current || !docRef.current) return;
       B.loadProject(pid, meta.hide).then(({ doc: d }) => { if (!d || pending.current) return; if (JSON.stringify(d) !== JSON.stringify(docRef.current)) { (d.items || []).forEach((i) => { i.cat = catOf(i); }); setDoc(d); } }).catch(() => {}); };
     addEventListener('focus', f); document.addEventListener('visibilitychange', f);
     return () => { removeEventListener('focus', f); document.removeEventListener('visibilitychange', f); };
@@ -263,12 +270,12 @@ export function Workspace({ pid, user }) {
     <div class="stage-sub">
       ${mode === 'all' ? html`<span class="mu">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²</span>` : room ? html`<span class="mu">${num(room.w / 100, 2)} × ${num(room.d / 100, 2)} м · ${num(roomArea(room), 1)} м²${(() => { const f = roomFinishes(doc, room); return [f.floor ? ' · под: ' + f.floor.name : '', f.walls ? ' · стени: ' + f.walls.name : ''].join(''); })()}</span>` : null}
       <span class="grow"></span>
-      ${canEdit && mode === 'all' && !all3d && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">${I.wand()} Изравни стаите</button>` : null}
+      ${canEdit && !narrow && mode === 'all' && !all3d && doc.rooms.length > 1 ? html`<button class="btn sm" onClick=${() => fitAll(false)} title="Затваря процепите между съседните стаи и прави общите стени една стена">${I.wand()} Изравни стаите</button>` : null}
     </div>
     <div class="stage-c">
       ${!room ? html`<div class="empty">Няма стаи. ${canEdit ? html`<button class="btn" onClick=${addRoom}>Добави стая</button>` : null}</div>`
         : mode === 'all' && doc.rooms.length > 1 && all3d ? html`<${View3D} key="all3d" doc=${doc} room=${room} all=${true} onPick=${(id) => { setRoomId(id); setSelId(null); setMode('3d'); }}/>`
-        : mode === 'all' && doc.rooms.length > 1 ? html`<${Overview} doc=${doc} currentId=${room.id} onOpen=${openRoom} onMove=${moveRooms} readOnly=${!canEdit}/>`
+        : mode === 'all' && doc.rooms.length > 1 ? html`<${Overview} doc=${doc} currentId=${room.id} onOpen=${openRoom} onMove=${moveRooms} readOnly=${!canEdit || narrow}/>`
         : mode !== '3d' ? html`<${Plan2D} doc=${doc} room=${room} selId=${selId} onSelect=${selectFromPlan} onDetails=${() => setSheet(true)} onPatchItem=${patchItem} onPatchOpening=${patchOpening} readOnly=${!canEdit} flagged=${flagged} onRotate=${rotate} onWall=${toWall} onDelete=${removeItem}
           onOpenRoom=${(id) => { setRoomId(id); setSelId(null); }} onMoveRooms=${moveRooms} onPoints=${(fn) => mut((d) => fn(d.rooms.find((r) => r.id === room.id)))} shapeEdit=${shapeEdit} onShapeEdit=${setShapeEdit} onShape=${shapeMut}/>`
         : html`<${View3D} key="one" doc=${doc} room=${room}/>`}
@@ -303,10 +310,10 @@ export function Workspace({ pid, user }) {
 
   return html`<div class=${'ws sec-' + sec}>
     <header class="top">
-      <button class="logo-b" onClick=${() => { flush(); go('#/'); }} aria-label="Към проектите" title="Всички проекти">${I.logo()}</button>
+      ${pub ? html`<span class="logo-b" aria-hidden="true">${I.logo()}</span>` : html`<button class="logo-b" onClick=${() => { flush(); go('#/'); }} aria-label="Към проектите" title="Всички проекти">${I.logo()}</button>`}
       <button class="top-title" onClick=${() => canEdit && setModal('settings')}>
         <b>${doc.name}</b>
-        <span>${doc.rooms.length} ${doc.rooms.length === 1 ? 'стая' : 'стаи'} · ${num(calc.area, 1)} м²${meta.role !== 'owner' ? ' · ' + roleName(meta.role) : ''} ${canEdit ? html`<span class=${'sync ' + sync}><i></i>${sync === 'saving' ? 'записва…' : sync === 'err' ? 'не е записано' : B.cloud ? 'записано' : 'на устройството'}</span>` : null}</span>
+        <span>${doc.rooms.length} ${doc.rooms.length === 1 ? 'стая' : 'стаи'} · ${num(calc.area, 1)} м²${pub ? ' · само за разглеждане' : meta.role !== 'owner' ? ' · ' + roleName(meta.role) : ''} ${canEdit ? html`<span class=${'sync ' + sync}><i></i>${sync === 'saving' ? 'записва…' : sync === 'err' ? 'не е записано' : B.cloud ? 'записано' : 'на устройството'}</span>` : null}</span>
       </button>
       <nav class="secnav" aria-label="Раздели">${SECS.map(([k, n, ic]) => html`<button class=${'navb' + (sec === k ? ' on' : '')} onClick=${() => setSec(k)} aria-current=${sec === k ? 'page' : null}>${ic()}<span>${n}</span></button>`)}</nav>
       <span class="grow"></span>
@@ -317,13 +324,13 @@ export function Workspace({ pid, user }) {
         <div class="menu">
           <button class="btn icon ghost" onClick=${() => setMenu(!menu)} aria-label="Още">${I.more()}</button>
           ${menu ? html`<div class="menu-pop" onClick=${() => setMenu(false)}>
-            ${B.cloud ? html`<div class="mu">${user.email}</div>` : null}
+            ${B.cloud && user ? html`<div class="mu">${user.email}</div>` : null}
             ${canEdit ? html`<button onClick=${() => setModal('settings')}>${I.edit()} Име и бюджет</button>` : null}
             ${canEdit && !hp ? html`<button onClick=${refreshPrices}>${I.refresh()} Обнови цените от магазините</button>` : null}
             <button onClick=${toggleTheme}>${I.moon()} Светла или тъмна тема</button>
-            <button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>
-            ${meta.role !== 'owner' && B.cloud ? html`<button onClick=${async () => { if (confirm('Да напусна ли този проект? Ще трябва нов линк, за да го видиш пак.')) { await B.leaveProject(pid); go('#/'); } }}>${I.out()} Напусни проекта</button>` : null}
-            ${B.cloud ? html`<button onClick=${() => { flush(); B.signOut(); go('#/'); }}>${I.out()} Изход</button>` : null}
+            ${pub ? null : html`<button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>`}
+            ${meta.role !== 'owner' && B.cloud && !pub ? html`<button onClick=${async () => { if (confirm('Да напусна ли този проект? Ще трябва нов линк, за да го видиш пак.')) { await B.leaveProject(pid); go('#/'); } }}>${I.out()} Напусни проекта</button>` : null}
+            ${B.cloud && !pub ? html`<button onClick=${() => { flush(); B.signOut(); go('#/'); }}>${I.out()} Изход</button>` : null}
           </div>` : null}
         </div>
       </div>
@@ -389,7 +396,7 @@ function View3D({ doc, room, all, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2611290104').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2611290909').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

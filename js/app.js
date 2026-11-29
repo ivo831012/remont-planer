@@ -1,11 +1,11 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290104';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290104';
-import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611290104';
-import { OfferPage } from './offers.js?v=2611290104';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290104';
-import { Workspace } from './workspace.js?v=2611290104';
+import * as B from './backend.js?v=2611290909';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290909';
+import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611290909';
+import { OfferPage } from './offers.js?v=2611290909';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290909';
+import { Workspace } from './workspace.js?v=2611290909';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
@@ -211,6 +211,7 @@ function App() {
   const om = hash.match(/^#\/offer\/([\w-]+)/);
   let view;
   if (om) view = html`<${OfferPage} token=${om[1]}/>`; // майсторът не влиза в акаунт
+  else if (hash.match(/^#\/v\/([\w-]+)/)) { const t = hash.match(/^#\/v\/([\w-]+)/)[1]; view = html`<${Workspace} key=${'v' + t} pid=${'v:' + t} pub=${t} user=${user || null}/>`; } // само за разглеждане, без акаунт
   else if (user === undefined) view = html`<div class="boot">Зареждане…</div>`;
   else if (hash.startsWith('#/new-password') && user) view = html`<${NewPassword}/>`;
   else if (!user) view = html`<${Auth} joining=${!!pendingJoin}/>`;

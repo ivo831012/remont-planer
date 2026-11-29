@@ -1,8 +1,8 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611290104';
-import { I } from './ui.js?v=2611290104';
+import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611290909';
+import { I } from './ui.js?v=2611290909';
 
 const T = 14, GAP = 60, SNAP = 22;
 
@@ -64,14 +64,35 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
     return { x: Math.round(bx ?? x), y: Math.round(by ?? y) };
   };
 
+  // само за гледане (и на телефон): влачене = местене на плана, два пръста = мащаб, докосване на стая = отваря я
+  const pts = useRef(new Map()), pinch = useRef(null), tap = useRef(null);
+  const startPinch = () => { const [a, b] = [...pts.current.values()]; pan.current = null; tap.current = null; setDrag(null); pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), v: vb }; };
   const onDownRoom = (e, r) => {
-    if (e.button > 0) return; e.stopPropagation();
+    if (e.button > 0) return;
+    if (readOnly) { tap.current = { id: r.id, sx: e.clientX, sy: e.clientY }; return; } // фонът поема местенето
+    e.stopPropagation();
     svgRef.current.setPointerCapture(e.pointerId);
     const [cx, cy] = toCm(e), p = pos[r.id];
     setDrag({ id: r.id, x: p.x, y: p.y, ox: cx - p.x, oy: cy - p.y, sx: e.clientX, sy: e.clientY, moved: false });
   };
-  const onDownBg = (e) => { svgRef.current.setPointerCapture(e.pointerId); pan.current = { sx: e.clientX, sy: e.clientY, v: vb }; };
+  const onDownBg = (e) => {
+    try { svgRef.current.setPointerCapture(e.pointerId); } catch (x) { /* */ }
+    if (e.isPrimary) { pts.current.clear(); pinch.current = null; } // нов жест
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 2) return startPinch();
+    pan.current = { sx: e.clientX, sy: e.clientY, v: vb };
+  };
   const onMoveP = (e) => {
+    if (pts.current.has(e.pointerId)) pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch.current && pts.current.size >= 2) {
+      const [a, b] = [...pts.current.values()], el = svgRef.current, v0 = pinch.current.v;
+      const k = pinch.current.d / Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
+      const nw = Math.min(Math.max(v0.w * k, 200), 20000), kk = nw / v0.w, rc = el.getBoundingClientRect();
+      const mx = v0.x + (((a.x + b.x) / 2 - rc.left) / rc.width) * v0.w, my = v0.y + (((a.y + b.y) / 2 - rc.top) / rc.height) * v0.h;
+      setVb({ x: mx - (mx - v0.x) * kk, y: my - (my - v0.y) * kk, w: nw, h: v0.h * kk });
+      return;
+    }
+    if (tap.current && Math.hypot(e.clientX - tap.current.sx, e.clientY - tap.current.sy) > 8) tap.current = null;
     if (drag) {
       const moved = drag.moved || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6;
       if (!moved || readOnly) return setDrag((d) => d && { ...d, moved });
@@ -82,12 +103,15 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
       setVb({ ...p.v, x: p.v.x - (e.clientX - p.sx) * k, y: p.v.y - (e.clientY - p.sy) * k });
     }
   };
-  const onUpP = () => {
+  const onUpP = (e) => {
+    pts.current.delete(e.pointerId);
+    if (pinch.current) { if (pts.current.size < 2) pinch.current = null; pan.current = null; return; }
     if (drag) {
       if (!drag.moved) onOpen(drag.id);
       else if (!readOnly) { const all = { ...pos, [drag.id]: { x: drag.x, y: drag.y } }; onMove(all); }
       setDrag(null);
     }
+    if (tap.current) { const id = tap.current.id; tap.current = null; onOpen(id); }
     pan.current = null;
   };
 
@@ -115,7 +139,7 @@ export function Overview({ doc, currentId, onOpen, onMove, readOnly }) {
 
   // вратите и прозорците отгоре, за да не ги закрие стената на съседната стая (общата стена)
   const opsLayer = doc.rooms.map((r) => { const p = P(r); return html`<g pointer-events="none" transform=${`translate(${p.x},${p.y})`}>${(r.doors || []).map((d) => seg(r, d, 'door-gap'))}${(r.windows || []).map((w) => seg(r, w, 'win-l'))}</g>`; });
-  return html`<svg class="plan ov" ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
+  return html`<svg class=${'plan ov' + (readOnly ? ' ro' : '')} ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
       onPointerDown=${onDownBg} onPointerMove=${onMoveP} onPointerUp=${onUpP} onPointerCancel=${onUpP} role="img" aria-label="План на целия имот">
     ${rooms}
     ${opsLayer}

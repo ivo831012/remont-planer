@@ -1,20 +1,20 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290104';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2611290104';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290104';
-import { parseDims, parsePrice } from './model.js?v=2611290104';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290104';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290104';
-import { roleName } from './app.js?v=2611290104';
-import { sharedWall } from './fitrooms.js?v=2611290104';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290104';
-import { Receipts } from './receipt.js?v=2611290104';
-import { Offers } from './offers.js?v=2611290104';
-import { Stages, StageSelect } from './stages.js?v=2611290104';
-import { calcText } from './matcalc.js?v=2611290104';
-import { ShopSearch } from './shopsearch.js?v=2611290104';
-import { printShopping, printForCrew } from './printout.js?v=2611290104';
+import * as B from './backend.js?v=2611290909';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2611290909';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290909';
+import { parseDims, parsePrice } from './model.js?v=2611290909';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290909';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290909';
+import { roleName } from './app.js?v=2611290909';
+import { sharedWall } from './fitrooms.js?v=2611290909';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290909';
+import { Receipts } from './receipt.js?v=2611290909';
+import { Offers } from './offers.js?v=2611290909';
+import { Stages, StageSelect } from './stages.js?v=2611290909';
+import { calcText } from './matcalc.js?v=2611290909';
+import { ShopSearch } from './shopsearch.js?v=2611290909';
+import { printShopping, printForCrew } from './printout.js?v=2611290909';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 // Десният панел: детайлите на избраното (стая, позиция, врата/прозорец)
@@ -645,10 +645,14 @@ export function AddItemModal({ doc, room, onClose, onAdd, onKitchen, onCalc, ini
 export function ShareModal({ pid, doc, onClose }) {
   const [links, setLinks] = useState(null), [members, setMembers] = useState([]);
   const [role, setRole] = useState('viewer'), [hide, setHide] = useState(false);
-  const load = () => { B.listLinks(pid).then(setLinks).catch((e) => toast(e.message)); B.listMembers(pid).then(setMembers).catch(() => {}); };
+  const [vlinks, setVlinks] = useState(null), [vhide, setVhide] = useState(false), [verr, setVerr] = useState('');
+  const load = () => { B.listLinks(pid).then(setLinks).catch((e) => toast(e.message)); B.listMembers(pid).then(setMembers).catch(() => {});
+    B.listViewLinks(pid).then((l) => { setVlinks(l); setVerr(''); }).catch((e) => { setVlinks([]); setVerr(e.message); }); };
   useEffect(() => { if (B.cloud) load(); }, []);
   if (!B.cloud) return html`<${Modal} title="Сподели проекта" onClose=${onClose}><div class="local-note">Споделянето работи, след като свържем облака (Supabase). Дотогава проектът е само в този браузър.</div><//>`;
   const url = (t) => `${location.origin}${location.pathname}#/join/${t}`;
+  const vurl = (t) => `${location.origin}${location.pathname}#/v/${t}`;
+  const makeView = async () => { try { const t = await B.createViewLink(pid, vhide); await copy(vurl(t)); load(); } catch (e) { setVerr(e.message); } };
   const make = async () => { try { const t = await B.createLink(pid, role, role === 'editor' ? false : hide); await copy(url(t)); load(); } catch (e) { toast(e.message); } };
   const copy = async (u) => {
     try { if (navigator.share && matchMedia('(max-width: 860px)').matches) { await navigator.share({ title: doc.name, text: `Виж проекта „${doc.name}“`, url: u }); return; } } catch { return; }
@@ -656,7 +660,17 @@ export function ShareModal({ pid, doc, onClose }) {
   };
   const RO = [['viewer', 'Само преглед'], ['commenter', 'Преглед и коментари'], ['editor', 'Може да редактира']];
   return html`<${Modal} title="Сподели проекта" onClose=${onClose}>
-    <span class="mu">Направи линк и го прати на майстор или приятел (Viber, WhatsApp, имейл). Той си прави акаунт и вижда само този проект.</span>
+    <div class="box">
+      <b>Само за разглеждане, без акаунт</b>
+      <span class="mu" style="font-size:13px">Който отвори линка, вижда проекта веднага, без име и парола. Не може да промени нищо. Не вижда снимките, касовите бележки и телефоните на майсторите.</span>
+      <div class="row"><button class=${'sw' + (vhide ? ' on' : '')} onClick=${() => setVhide(!vhide)} aria-label="Скрий цените"></button><span>Скрий цените и бюджета</span></div>
+      <button class="btn pri" onClick=${makeView}>${I.link()} Направи линк и го копирай</button>
+      ${verr ? html`<span class="mu" style="font-size:12.5px;color:var(--bad)">${verr}</span>` : null}
+      ${vlinks && vlinks.length ? vlinks.map((l) => html`<div class="member"><span class="member-n">Разглеждане${l.hide_prices ? ', без цени' : ''}<br/><small class="mu">от ${new Date(l.created_at).toLocaleDateString('bg-BG')} · отворен ${l.views || 0} ${l.views === 1 ? 'път' : 'пъти'}</small></span>
+        <button class="btn sm" onClick=${() => copy(vurl(l.token))}>${I.copy()} Копирай</button><button class="btn sm danger" onClick=${async () => { await B.revokeViewLink(l.token); load(); toast('Линкът спря да работи.'); }}>Спри</button></div>`) : null}
+    </div>
+    <b style="margin-top:4px">Покани с акаунт</b>
+    <span class="mu">За майстор или съдружник, който ще коментира или редактира. Той си прави акаунт и вижда само този проект.</span>
     <div class="box">
       <label class="fld"><span>Какво може да прави</span><div class="chips">${RO.map(([k, n]) => html`<button class=${'chip' + (role === k ? ' on' : '')} onClick=${() => setRole(k)}>${n}</button>`)}</div></label>
       ${role !== 'editor' ? html`<div class="row"><button class=${'sw' + (hide ? ' on' : '')} onClick=${() => setHide(!hide)} aria-label="Скрий цените"></button><span>Скрий цените и бюджета</span></div>` : html`<span class="mu" style="font-size:12.5px">Който редактира, вижда и цените.</span>`}

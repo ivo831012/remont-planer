@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611290104';
-import { uid } from './model.js?v=2611290104';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611290909';
+import { uid } from './model.js?v=2611290909';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
@@ -117,6 +117,17 @@ export async function revokeLink(token) { chk(await sb.from('share_links').updat
 export async function listMembers(pid) { return chk(await sb.from('project_members').select('*').eq('project_id', pid).order('joined_at')); }
 export async function updateMember(pid, user_id, patch) { chk(await sb.from('project_members').update(patch).eq('project_id', pid).eq('user_id', user_id)); }
 export async function removeMember(pid, user_id) { chk(await sb.from('project_members').delete().eq('project_id', pid).eq('user_id', user_id)); }
+// линк само за разглеждане, без акаунт (supabase/view-links.sql)
+const missingView = (e) => (/view_links|get_public_view|schema cache|does not exist/i.test(e.message || '') ? new Error('Линковете за разглеждане още не са включени. Пусни supabase/view-links.sql в Supabase.') : e);
+export async function createViewLink(pid, hide_prices) {
+  try { return chk(await sb.from('view_links').insert({ project_id: pid, hide_prices }).select('token').single()).token; } catch (e) { throw missingView(e); }
+}
+export async function listViewLinks(pid) { try { return chk(await sb.from('view_links').select('*').eq('project_id', pid).eq('revoked', false).order('created_at')); } catch (e) { throw missingView(e); } }
+export async function revokeViewLink(token) { chk(await sb.from('view_links').update({ revoked: true }).eq('token', token)); }
+export async function getPublicView(tok) {
+  if (!cloud) throw new Error('Линкът работи само с облака (Supabase).');
+  try { return chk(await sb.rpc('get_public_view', { tok })); } catch (e) { throw missingView(e); }
+}
 export async function acceptShare(token) { return chk(await sb.rpc('accept_share', { tok: token })); }
 
 // ---------- Коментари ----------

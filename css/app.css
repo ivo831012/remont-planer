@@ -547,6 +547,7 @@ svg.ico{width:17px;height:17px;flex:none}
 .rtab.on{background:var(--sf);color:var(--fg);box-shadow:var(--shadow)}
 .rtab svg.ico{width:15px;height:15px}
 .rtab.addr{color:var(--ac);width:34px;padding:0;justify-content:center}
+.stage-h .rtab.addr{box-shadow:-12px 0 10px -2px var(--bg)}
 .side{grid-template-rows:auto 1fr}
 .side-top{display:flex;align-items:center;gap:6px;padding:8px 10px 0;min-height:8px}
 .side-top:not(:has(button:not(.sheet-x))){padding:0}
@@ -608,11 +609,32 @@ svg.ico{width:17px;height:17px;flex:none}
   .bnav-add .lbl{display:none}
   .bnav-add .addmenu{position:fixed;left:10px;right:10px;bottom:76px;top:auto;width:auto;max-height:70dvh}
 }
-.stage{grid-template-rows:auto auto 1fr auto}
+.stage{grid-template-rows:auto auto 1fr auto;grid-template-columns:minmax(0,1fr)}
+.stage>*{min-width:0}
 a.btn{text-decoration:none;color:var(--fg)}a.btn.pri{color:var(--onac)}
 @media (max-width:860px){
   .top .grow{display:none}
   .top .top-title{flex:1 1 auto;min-width:0;max-width:none}
   .top .top-actions{gap:2px;flex:none}
   .top .top-actions .btn.icon{width:36px;padding:0}
+}
+/* лаптоп (напр. 14" с мащаб 125–150%): по-ниски горна лента и показатели, повече място за плана */
+@media (min-width:861px) and (max-height:920px){
+  .top{padding:7px 14px;gap:10px}
+  .kpis{padding:8px 14px;gap:10px}
+  .kpi{padding:8px 14px;gap:12px}
+  .kpi-v{font-size:20px}.kpi.dark .kpi-v{font-size:17px}
+  .kpi-l{font-size:10.5px}
+  .kpi-s{font-size:12px}
+  .donut{width:44px;height:44px}
+  .kpi .tl.lg{width:38px;height:38px;border-radius:11px}
+  .stage-h{padding:6px 12px 2px}
+  .stage-sub{padding:0 14px 4px;min-height:28px}
+  .alert{margin:0 12px 8px;padding:7px 12px}
+  .side-b{padding-top:10px}
+}
+@media (min-width:861px) and (max-height:760px){
+  .kpi{padding:6px 12px}
+  .donut{width:38px;height:38px}
+  .kpi .tl.lg{width:34px;height:34px}
 }

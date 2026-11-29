@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { styleColor, eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290104';
-import { foreignOps } from './fitrooms.js?v=2611290104';
-import { layoutRooms } from './overview.js?v=2611290104';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290104';
+import { styleColor, eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290909';
+import { foreignOps } from './fitrooms.js?v=2611290909';
+import { layoutRooms } from './overview.js?v=2611290909';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290909';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
@@ -86,9 +86,7 @@ export function mount3D(el, doc, room, opts = {}) {
         controls.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
         if (!build.done) { camera.position.set((x0 + x1) / 2 + R * 0.25, R * 1.15, z1 + R * 0.55); build.done = true; }
         controls.update();
-        // имената на стаите над пода
-        for (const x of rooms) { const sp = label(x.r.name); const P = roomPoly(x.r); let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; }
-          sp.position.set(x.ox + cx / P.length, 30, x.oy + cz / P.length); sp.scale.multiplyScalar(Math.max(0.6, R / 900)); labels.add(sp); }
+        // без имена на стаите: закриваха гледката (стаите се избират от табовете горе)
       }
     } else {
       rooms = [{ r: room, ox: 0, oy: 0 }];
@@ -451,18 +449,6 @@ function foreignDoors(me, all) {
     }
   }
   return out;
-}
-
-// надпис над стаята (за макета на целия имот)
-function label(text) {
-  const cv = document.createElement('canvas'), x = cv.getContext('2d'), F = 44;
-  x.font = `800 ${F}px Manrope, system-ui, sans-serif`; const w = Math.ceil(x.measureText(text).width) + 40;
-  cv.width = w; cv.height = F + 28; x.font = `800 ${F}px Manrope, system-ui, sans-serif`;
-  x.fillStyle = 'rgba(255,255,255,0.88)'; x.beginPath(); x.roundRect(0, 0, w, cv.height, 18); x.fill();
-  x.fillStyle = '#1f2a24'; x.textBaseline = 'middle'; x.fillText(text, 20, cv.height / 2 + 2);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
-  sp.scale.set(w * 1.1, cv.height * 1.1, 1); sp.renderOrder = 10; return sp;
 }
 
 // лека неравност на мазилката (едва се вижда, но стената вече не е пластмасова)
