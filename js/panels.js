@@ -1,18 +1,18 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290005';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290005';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290005';
-import { parseDims, parsePrice } from './model.js?v=2611290005';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290005';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290005';
-import { roleName } from './app.js?v=2611290005';
-import { sharedWall } from './fitrooms.js?v=2611290005';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290005';
-import { Stages, StageSelect } from './stages.js?v=2611290005';
-import { calcText } from './matcalc.js?v=2611290005';
-import { ShopSearch } from './shopsearch.js?v=2611290005';
-import { printShopping, printForCrew } from './printout.js?v=2611290005';
+import * as B from './backend.js?v=2611290006';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290006';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290006';
+import { parseDims, parsePrice } from './model.js?v=2611290006';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290006';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290006';
+import { roleName } from './app.js?v=2611290006';
+import { sharedWall } from './fitrooms.js?v=2611290006';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290006';
+import { Stages, StageSelect } from './stages.js?v=2611290006';
+import { calcText } from './matcalc.js?v=2611290006';
+import { ShopSearch } from './shopsearch.js?v=2611290006';
+import { printShopping, printForCrew } from './printout.js?v=2611290006';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -223,7 +223,7 @@ function Comments({ list, pid, itemId, canComment, user, setComments }) {
 }
 
 // ---------------- Стая ----------------
-function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit }) {
+function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit, pid }) {
   if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
   const dis = !canEdit;
   const add = (kind, open) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; const L = longestWalls(r); r[kind].push(kind === 'doors' ? { id: uid(), wall: r.poly ? L[0].key : 's', off: 20, width: open ? 100 : 90, hinge: 'l', ...(open ? { open: true, h: 210 } : {}) } : { id: uid(), wall: r.poly ? (L[1] || L[0]).key : 'n', off: 40, width: 120 }); });
@@ -245,6 +245,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
+    ${canEdit ? html`<${SnapButton} doc=${doc} room=${room} mut=${mut} pid=${pid}/>` : null}
     <button class="btn" style="justify-self:start" onClick=${() => printForCrew(doc, [room])} title="Чертеж с размерите, вратите, прозорците и материалите, без цени">🖨 Отпечатай за майстора</button>
     ${(room.points || []).length ? html`<div class="box"><div class="box-h">⚡ Ел. и ВиК точки</div>
       <span class="mu" style="font-size:12.5px">${PTS.filter((t) => room.points.some((q) => q.type === t.id)).map((t) => `${t.name}: ${room.points.filter((q) => q.type === t.id).length}`).join(' · ')}</span>
@@ -440,34 +441,79 @@ function More({ doc, room, mut, canEdit, hp, m, calc, pid }) {
       <span class="mu" style="font-size:12.5px">Всички стаи, позиции, цени, майстори и плащания.</span></div>`;
 }
 
-function Photos({ doc, room, mut, canEdit, pid }) {
+const KINDS_PH = [['before', 'Преди'], ['progress', 'По време на ремонта'], ['after', 'След']];
+const kindName = (k) => (KINDS_PH.find((x) => x[0] === k) || KINDS_PH[1])[1];
+// качване на снимки към стая; „по време на ремонта“ се връзва с етапа, който тече
+export async function addPhotos({ doc, mut, pid }, roomId, files, kind) {
+  const st = (doc.stages || []).find((s) => s.status === 'doing');
+  for (const f of files) {
+    const r = await B.uploadPhoto(pid, f);
+    mut((d) => { const x = d.rooms.find((y) => y.id === roomId); if (!x) return; x.photos = x.photos || []; x.photos.push({ id: uid(), kind, t: todayStr(), ts: Date.now(), ...(kind === 'progress' && st ? { stage: st.id } : {}), ...r }); });
+  }
+}
+// бутон „Снимай“ (на телефон отваря камерата)
+export function SnapButton({ doc, room, mut, pid, kind = 'progress', label = '📷 Снимка от ремонта', cls = 'btn' }) {
+  const [busy, setBusy] = useState(false);
+  return html`<label class=${cls} style="justify-self:start;cursor:pointer">${busy ? 'Качвам…' : label}<input type="file" accept="image/*" capture="environment" multiple class="sr"
+    onChange=${async (e) => { const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return; setBusy(true); try { await addPhotos({ doc, mut, pid }, room.id, fs, kind); toast(fs.length === 1 ? 'Снимката е добавена към ' + room.name + '.' : `${fs.length} снимки са добавени към ${room.name}.`); } catch (er) { toast(er.message, 4500); } setBusy(false); }}/></label>`;
+}
+function PhotoView({ doc, ph, room, url, canEdit, mut, onClose }) {
+  const set = (p) => mut((d) => { const x = d.rooms.find((y) => y.id === room.id); const q = x && (x.photos || []).find((z) => z.id === ph.id); if (q) Object.assign(q, p); });
+  const st = (doc.stages || []).find((s) => s.id === ph.stage);
+  return html`<${Modal} title=${room.name + ' · ' + kindName(ph.kind) + ' · ' + ph.t} onClose=${onClose} wide>
+    <img src=${url} alt="" style="width:100%;border-radius:12px"/>
+    ${canEdit ? html`<div class="grid2"><label class="fld"><span>Бележка</span><${TextIn} value=${ph.note || ''} placeholder="напр. кабелите преди мазилката" onChange=${(v) => set({ note: v })}/></label>
+      <label class="fld"><span>Вид</span><select class="in" value=${ph.kind} onChange=${(e) => set({ kind: e.target.value })}>${KINDS_PH.map(([k, n]) => html`<option value=${k}>${n}</option>`)}</select></label></div>`
+      : ph.note ? html`<p>${ph.note}</p>` : null}
+    ${st ? html`<span class="mu" style="font-size:12.5px">Етап: ${st.name}</span>` : null}
+    ${canEdit ? html`<div class="actions"><button class="btn sm danger" onClick=${async () => { await B.deletePhoto(ph); mut((d) => { const x = d.rooms.find((y) => y.id === room.id); x.photos = x.photos.filter((p) => p.id !== ph.id); }); onClose(); }}>${I.trash()} Изтрий снимката</button></div>` : null}<//>`;
+}
+const usePhotoUrls = (list) => {
   const [urls, setUrls] = useState({});
+  useEffect(() => { list.forEach((p) => { if (!urls[p.id]) B.photoUrl(p).then((u) => setUrls((o) => ({ ...o, [p.id]: u }))).catch(() => {}); }); }, [list.map((p) => p.id).join()]);
+  return urls;
+};
+function Photos({ doc, room, mut, canEdit, pid }) {
   const [busy, setBusy] = useState(false);
   const [cmp, setCmp] = useState(false);
   const [view, setView] = useState(null);
+  const [diary, setDiary] = useState(false);
   const photos = room.photos || [];
-  useEffect(() => { photos.forEach((p) => { if (!urls[p.id]) B.photoUrl(p).then((u) => setUrls((o) => ({ ...o, [p.id]: u }))).catch(() => {}); }); }, [photos.length, room.id]);
-  const up = async (files, kind) => {
-    setBusy(true);
-    try {
-      for (const f of files) { const r = await B.uploadPhoto(pid, f); mut((d) => { const x = d.rooms.find((y) => y.id === room.id); x.photos = x.photos || []; x.photos.push({ id: uid(), kind, t: todayStr(), ...r }); }); }
-    } catch (e) { toast(e.message, 4500); }
-    setBusy(false);
-  };
+  const urls = usePhotoUrls(photos);
+  const up = async (files, kind) => { setBusy(true); try { await addPhotos({ doc, mut, pid }, room.id, files, kind); } catch (e) { toast(e.message, 4500); } setBusy(false); };
   const before = photos.filter((p) => p.kind === 'before'), after = photos.filter((p) => p.kind === 'after');
   const box = (kind, arr, label) => html`<div><div class="mu" style="font-size:12px;font-weight:700;margin-bottom:6px">${label}</div><div class="photos">
     ${arr.map((p) => html`<button class="photo" onClick=${() => setView(p)}>${urls[p.id] ? html`<img src=${urls[p.id]} alt=${label} loading="lazy"/>` : null}<span>${p.t}</span></button>`)}
-    ${canEdit ? html`<label class="photo add">${busy ? '…' : '+ Снимка'}<input type="file" accept="image/*" multiple class="sr" onChange=${(e) => up([...e.target.files], kind)}/></label>` : null}
+    ${canEdit ? html`<label class="photo add">${busy ? '…' : '+ Снимка'}<input type="file" accept="image/*" capture="environment" multiple class="sr" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ''; up(fs, kind); }}/></label>` : null}
   </div></div>`;
-  return html`<div class="box"><div class="box-h">${I.cam()} Снимки · ${room.name}${before.length && after.length ? html`<button class="btn sm" onClick=${() => setCmp(true)}>Преди / след</button>` : null}</div>
-    ${box('before', before, 'Преди')}${box('after', after, 'След')}
+  const allN = doc.rooms.reduce((s, r) => s + (r.photos || []).length, 0);
+  const vp = view && photos.find((p) => p.id === view.id);
+  return html`<div class="box"><div class="box-h">${I.cam()} Снимки · ${room.name}<span class="row" style="gap:6px">${before.length && after.length ? html`<button class="btn sm" onClick=${() => setCmp(true)}>Преди / след</button>` : null}${allN ? html`<button class="btn sm" onClick=${() => setDiary(true)}>Дневник</button>` : null}</span></div>
+    ${KINDS_PH.map(([k, n]) => box(k, photos.filter((p) => (p.kind || 'progress') === k), n))}
     ${cmp ? html`<${Modal} title=${'Преди и след · ' + room.name} onClose=${() => setCmp(false)} wide><${Compare} a=${urls[before[before.length - 1].id]} b=${urls[after[after.length - 1].id]}/><//>` : null}
-    ${view ? html`<${Modal} title=${(view.kind === 'before' ? 'Преди' : 'След') + ' · ' + view.t} onClose=${() => setView(null)} wide>
-      <img src=${urls[view.id]} alt="" style="width:100%;border-radius:12px"/>
-      ${canEdit ? html`<div class="actions"><button class="btn sm danger" onClick=${async () => { await B.deletePhoto(view); mut((d) => { const x = d.rooms.find((y) => y.id === room.id); x.photos = x.photos.filter((p) => p.id !== view.id); }); setView(null); }}>${I.trash()} Изтрий снимката</button></div>` : null}<//>` : null}
+    ${vp ? html`<${PhotoView} doc=${doc} ph=${vp} room=${room} url=${urls[vp.id]} canEdit=${canEdit} mut=${mut} onClose=${() => setView(null)}/>` : null}
+    ${diary ? html`<${Diary} doc=${doc} mut=${mut} canEdit=${canEdit} onClose=${() => setDiary(false)}/>` : null}
   </div>`;
 }
-
+// дневник на ремонта: всички снимки от всички стаи по дни
+export function Diary({ doc, mut, canEdit, onClose }) {
+  const [room, setRoom] = useState('');
+  const [view, setView] = useState(null);
+  const all = doc.rooms.flatMap((r) => (r.photos || []).map((p) => ({ ...p, room: r }))).filter((p) => !room || p.room.id === room)
+    .sort((a, b) => (b.t || '').localeCompare(a.t || '') || (b.ts || 0) - (a.ts || 0));
+  const urls = usePhotoUrls(all);
+  const days = []; for (const p of all) { const g = days[days.length - 1]; if (g && g.t === p.t) g.list.push(p); else days.push({ t: p.t, list: [p] }); }
+  const fd = (t) => { const d = new Date(t + 'T12:00:00'); return isNaN(d) ? t : fDateLong(d); };
+  const vp = view && all.find((p) => p.id === view);
+  return html`<${Modal} title="Дневник на ремонта" onClose=${onClose} wide>
+    <div class="chips"><button class=${'chip' + (!room ? ' on' : '')} onClick=${() => setRoom('')}>Всички стаи</button>${doc.rooms.filter((r) => (r.photos || []).length).map((r) => html`<button class=${'chip' + (room === r.id ? ' on' : '')} onClick=${() => setRoom(r.id)}>${r.name}</button>`)}</div>
+    ${!all.length ? html`<div class="mu">Още няма снимки.</div>` : null}
+    ${days.map((g) => html`<div class="diary-d"><b>${fd(g.t)}</b><div class="diary-g">${g.list.map((p) => { const st = (doc.stages || []).find((s) => s.id === p.stage);
+      return html`<button class="diary-p" onClick=${() => setView(p.id)}>${urls[p.id] ? html`<img src=${urls[p.id]} alt="" loading="lazy"/>` : html`<i></i>`}
+        <span><b>${p.room.name}</b> · ${kindName(p.kind)}${st ? ' · ' + st.name : ''}${p.note ? html`<br/><small>${p.note}</small>` : null}</span></button>`; })}</div></div>`)}
+    ${vp ? html`<${PhotoView} doc=${doc} ph=${vp} room=${vp.room} url=${urls[vp.id]} canEdit=${canEdit} mut=${mut} onClose=${() => setView(null)}/>` : null}
+  <//>`;
+}
 function Compare({ a, b }) {
   const [x, setX] = useState(50);
   const ref = useRef(null);

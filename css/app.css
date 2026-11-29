@@ -453,3 +453,8 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .pt-tool.on{border-color:var(--ac);background:var(--ok-bg);font-weight:700}
 .pt-info{display:flex;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}.pt-h{display:inline-flex;align-items:center;gap:6px}.pt-h .in{width:90px}
 @media (max-width:860px){.ptbar{left:8px;right:8px;transform:none;width:auto;top:52px}.pt-tool span{display:none}.pt-tool{padding:3px}}
+.diary-d{display:grid;gap:8px;margin-top:6px}
+.diary-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.diary-p{display:grid;gap:6px;background:var(--sf2);border:0;border-radius:12px;padding:6px;text-align:left;cursor:pointer;font:inherit;font-size:12.5px;color:var(--fg)}
+.diary-p img,.diary-p i{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--ln);display:block}
+.diary-p small{color:var(--mu)}

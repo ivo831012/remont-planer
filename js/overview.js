@@ -1,8 +1,8 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611290005';
-import { I } from './ui.js?v=2611290005';
+import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611290006';
+import { I } from './ui.js?v=2611290006';
 
 const T = 14, GAP = 60, SNAP = 22;
 
