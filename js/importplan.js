@@ -1,8 +1,14 @@
 // Импорт на схема на имота (снимка или PDF): разпознаване на стаите, мащаб и ръчна корекция.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+<<<<<<< HEAD
 import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611290020';
 import { num, polyArea, inPoly } from './model.js?v=2611290020';
 import * as B from './backend.js?v=2611290020';
+=======
+import { Modal, I, NumIn, TextIn, toast } from './ui.js?v=2611290020';
+import { num, polyArea, inPoly } from './model.js?v=2611290020';
+import * as B from './backend.js?v=2611290020';
+>>>>>>> svetlina-3d
 
 async function fileToCanvas(file) {
   const c = document.createElement('canvas');

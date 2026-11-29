@@ -1,5 +1,6 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
+<<<<<<< HEAD
 import * as B from './backend.js?v=2611290020';
 import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290020';
 import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290020';
@@ -15,6 +16,23 @@ import { Stages, StageSelect } from './stages.js?v=2611290020';
 import { calcText } from './matcalc.js?v=2611290020';
 import { ShopSearch } from './shopsearch.js?v=2611290020';
 import { printShopping, printForCrew } from './printout.js?v=2611290020';
+=======
+import * as B from './backend.js?v=2611290020';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290020';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290020';
+import { parseDims, parsePrice } from './model.js?v=2611290020';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290020';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290020';
+import { roleName } from './app.js?v=2611290020';
+import { sharedWall } from './fitrooms.js?v=2611290020';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290020';
+import { Receipts } from './receipt.js?v=2611290020';
+import { Offers } from './offers.js?v=2611290020';
+import { Stages, StageSelect } from './stages.js?v=2611290020';
+import { calcText } from './matcalc.js?v=2611290020';
+import { ShopSearch } from './shopsearch.js?v=2611290020';
+import { printShopping, printForCrew } from './printout.js?v=2611290020';
+>>>>>>> svetlina-3d
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];

@@ -6,15 +6,28 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
+<<<<<<< HEAD
 import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290020';
 import { foreignOps } from './fitrooms.js?v=2611290020';
 import { layoutRooms } from './overview.js?v=2611290020';
 import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290020';
+=======
+import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290020';
+import { foreignOps } from './fitrooms.js?v=2611290020';
+import { layoutRooms } from './overview.js?v=2611290020';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290020';
+>>>>>>> svetlina-3d
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
 
+// час от деня и лампи (пази се за устройството)
+export const light3D = () => { try { const l = JSON.parse(localStorage.getItem('rp.3dl')); if (l) return l; } catch (e) { /* */ } return { hour: null, lamps: 'auto' }; };
+// слънцето за даден час: височина и посока (в градуси), горната стена на плана се смята за север
+export const sunAt = (h) => ({ el: 58 * Math.sin(Math.PI * (h - 6) / 14), az: (h - 13) * 15 });
+
 export function mount3D(el, doc, room, opts = {}) {
+  let light = light3D();
   const all = !!opts.all; // целият имот като макет
   const dark = matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark';
   let hq = quality3D() === 'hi';
@@ -29,6 +42,10 @@ export function mount3D(el, doc, room, opts = {}) {
   const sky = (() => { const cv = document.createElement('canvas'); cv.width = 8; cv.height = 256; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, dark ? '#1b2433' : '#4f86c6'); g.addColorStop(0.47, dark ? '#3a4656' : '#a9c9e6'); g.addColorStop(0.5, dark ? '#2c3328' : '#9fb08a'); g.addColorStop(1, dark ? '#1d2219' : '#5f704f');
     x.fillStyle = g; x.fillRect(0, 0, 8, 256); const t = new THREE.CanvasTexture(cv); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const nightSky = (() => { const cv = document.createElement('canvas'); cv.width = 8; cv.height = 256; const x = cv.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#060a16'); g.addColorStop(0.47, '#1a2440'); g.addColorStop(0.5, '#10140e'); g.addColorStop(1, '#07090a');
+    x.fillStyle = g; x.fillRect(0, 0, 8, 256); const t = new THREE.CanvasTexture(cv); t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const bgBase = bgPlain.clone(), bgNight = new THREE.Color(0x141a26);
   scene.background = bgPlain;
   // мека околна светлина като в истинска стая (отражения и разсеяна светлина)
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -39,7 +56,7 @@ export function mount3D(el, doc, room, opts = {}) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.maxPolarAngle = Math.PI / 2 - 0.05;
-  scene.add(new THREE.HemisphereLight(0xfffaf0, 0x8a8478, 0.25));
+  const hemi = new THREE.HemisphereLight(0xfffaf0, 0x8a8478, 0.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.2);
   sun.castShadow = true; sun.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5; sun.shadow.radius = 4;
   scene.add(sun);
@@ -62,7 +79,8 @@ export function mount3D(el, doc, room, opts = {}) {
 
   let lamps = 0;
   let gen = 0, walk = false, cur = { doc, room }, rooms = []; // rooms: [{r, ox, oy}] за разходката
-  const build = (doc, room) => {
+  const build = (doc, room) => { build0(doc, room); applyLight(); };
+  const build0 = (doc, room) => {
     group.clear(); labels.clear(); lamps = 0; const my = ++gen; cur = { doc, room };
     if (walk || all) {
       const pos = layoutRooms(doc.rooms);
@@ -89,6 +107,25 @@ export function mount3D(el, doc, room, opts = {}) {
       controls.update();
     }
   };
+  // прилага часа: сила и цвят на слънцето, разсеяна светлина, лампите, фонът
+  const warm = new THREE.Color(0xff9a50), noon = new THREE.Color(0xfff0dc);
+  const applyLight = () => {
+    const el = light.hour == null ? 45 : sunAt(light.hour).el;
+    const day = Math.max(0, Math.min(1, el / 18));
+    sun.intensity = 2.2 * day; sun.castShadow = day > 0.02;
+    sun.color.copy(warm).lerp(noon, Math.max(0, Math.min(1, el / 35)));
+    hemi.intensity = 0.03 + 0.22 * day;
+    const envF = 0.06 + 0.94 * day;
+    const on = light.lamps === 'on' || (light.lamps === 'auto' && (light.hour == null || el < 12));
+    const boost = 1 + 1.6 * (1 - day);
+    group.traverse((o) => {
+      if (o.isPointLight) { if (o.userData.base == null) o.userData.base = o.intensity; o.intensity = on ? o.userData.base * boost : 0; return; }
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (!m || m.envMapIntensity == null) continue; if (m.userData.envBase == null) m.userData.envBase = m.envMapIntensity; m.envMapIntensity = m.userData.envBase * envF; }
+    });
+    bgPlain.copy(bgBase).lerp(bgNight, light.hour == null ? 0 : 1 - day);
+    if (walk) scene.background = day < 0.3 && light.hour != null ? nightSky : sky;
+  };
   // слънцето влиза през най-големия прозорец (под ъгъл), иначе свети отгоре
   const sunDir = (room) => {
     const ws = (room.windows || []).slice().sort((a, b) => b.width - a.width);
@@ -97,9 +134,14 @@ export function mount3D(el, doc, room, opts = {}) {
     const out = [-w.n[0], -w.n[1]], c = Math.cos(az), s = Math.sin(az);
     return [out[0] * c - out[1] * s, out[0] * s + out[1] * c];
   };
+  let lastAim = null;
   const aim = (x0, x1, z0, z1, H, dir) => {
+    lastAim = [x0, x1, z0, z1, H, dir];
     const r = Math.max(x1 - x0, z1 - z0) / 2 + 100, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    if (dir) sun.position.set(cx + dir[0] * r * 1.5, H + r * 1.1, cz + dir[1] * r * 1.5); else sun.position.set(cx + r * 0.3, H * 3 + r, cz - r * 0.6);
+    if (light.hour != null) { // истинско слънце за избрания час
+      const { el, az } = sunAt(light.hour), A = az * Math.PI / 180, E = Math.max(3, el) * Math.PI / 180, D = r * 2;
+      sun.position.set(cx - Math.sin(A) * Math.cos(E) * D, Math.sin(E) * D, cz + Math.cos(A) * Math.cos(E) * D);
+    } else if (dir) sun.position.set(cx + dir[0] * r * 1.5, H + r * 1.1, cz + dir[1] * r * 1.5); else sun.position.set(cx + r * 0.3, H * 3 + r, cz - r * 0.6);
     const R = r * 1.6; sun.target.position.set(cx, 0, cz); scene.add(sun.target);
     const sc = sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.far = H * 8 + r * 4; sc.updateProjectionMatrix();
   };
@@ -287,7 +329,7 @@ export function mount3D(el, doc, room, opts = {}) {
       if (it.color) group.add(place(it.color));
       else {
         const m = place(null); group.add(m);
-        if (e.img) imageColor(e.img).then((c) => { if (c && m.parent && my === gen) { const n = place(c); group.remove(m); group.add(n); } });
+        if (e.img) imageColor(e.img).then((c) => { if (c && m.parent && my === gen) { const n = place(c); group.remove(m); group.add(n); applyLight(); } });
       }
     }
     // цвят от снимката на материала, ако името не казва какъв е
@@ -376,6 +418,10 @@ export function mount3D(el, doc, room, opts = {}) {
       else { build.done = false; build(cur.doc, cur.room); camera.rotation.set(0, 0, 0); }
     },
     joy: (x, y) => { joy.x = x; joy.y = y; },
+    setLight: (l) => {
+      light = { ...light, ...l }; try { localStorage.setItem('rp.3dl', JSON.stringify(light)); } catch (e) { /* */ }
+      if (lastAim) aim(...lastAim); applyLight();
+    },
     setQuality: (q) => {
       hq = q === 'hi'; try { localStorage.setItem('rp.3dq', q); } catch (e) { /* */ }
       renderer.setPixelRatio(Math.min(hq ? 2 : 1.25, devicePixelRatio));
@@ -383,7 +429,7 @@ export function mount3D(el, doc, room, opts = {}) {
       if (!hq && composer) { composer.dispose(); composer = null; gtao = null; }
       resize();
     },
-    dispose: () => { cancelAnimationFrame(raf); if (composer) composer.dispose(); envTex.dispose(); sky.dispose(); ro.disconnect(); controls.dispose(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); renderer.domElement.remove(); },
+    dispose: () => { cancelAnimationFrame(raf); if (composer) composer.dispose(); envTex.dispose(); sky.dispose(); nightSky.dispose(); ro.disconnect(); controls.dispose(); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); renderer.dispose(); renderer.domElement.remove(); },
   };
 }
 

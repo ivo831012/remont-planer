@@ -1,9 +1,15 @@
 // Стаите като едно цяло: общи стени между съседни стаи, затваряне на процепите, общи врати и прозорци.
 // Всяка стая си остава отделен полигон (room.poly + planX/planY), но две стени, които гледат една към друга
 // на разстояние една дебелина (T), се смятат за една обща стена.
+<<<<<<< HEAD
 import { roomWalls, roomPoly } from './model.js?v=2611290020';
 import { layoutRooms } from './overview.js?v=2611290020';
 import { ensurePoly, normalize } from './shapeedit.js?v=2611290020';
+=======
+import { roomWalls, roomPoly } from './model.js?v=2611290020';
+import { layoutRooms } from './overview.js?v=2611290020';
+import { ensurePoly, normalize } from './shapeedit.js?v=2611290020';
+>>>>>>> svetlina-3d
 
 export const T = 14; // дебелина на вътрешната стена, см
 
