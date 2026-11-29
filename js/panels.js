@@ -1,20 +1,20 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290020';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290020';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290020';
-import { parseDims, parsePrice } from './model.js?v=2611290020';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290020';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290020';
-import { roleName } from './app.js?v=2611290020';
-import { sharedWall } from './fitrooms.js?v=2611290020';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290020';
-import { Receipts } from './receipt.js?v=2611290020';
-import { Offers } from './offers.js?v=2611290020';
-import { Stages, StageSelect } from './stages.js?v=2611290020';
-import { calcText } from './matcalc.js?v=2611290020';
-import { ShopSearch } from './shopsearch.js?v=2611290020';
-import { printShopping, printForCrew } from './printout.js?v=2611290020';
+import * as B from './backend.js?v=2611290022';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2611290022';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290022';
+import { parseDims, parsePrice } from './model.js?v=2611290022';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290022';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290022';
+import { roleName } from './app.js?v=2611290022';
+import { sharedWall } from './fitrooms.js?v=2611290022';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290022';
+import { Receipts } from './receipt.js?v=2611290022';
+import { Offers } from './offers.js?v=2611290022';
+import { Stages, StageSelect } from './stages.js?v=2611290022';
+import { calcText } from './matcalc.js?v=2611290022';
+import { ShopSearch } from './shopsearch.js?v=2611290022';
+import { printShopping, printForCrew } from './printout.js?v=2611290022';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -225,6 +225,22 @@ function Comments({ list, pid, itemId, canComment, user, setComments }) {
 }
 
 // ---------------- Стая ----------------
+// Готови стилове: един клик сменя цветовете на стените, пода и мебелите в 3D
+function StyleBox({ doc, room, mut, canEdit }) {
+  const cur = styleOf(room);
+  const [open, setOpen] = useState(false);
+  const setR = (p, all) => mut((d) => { for (const r of d.rooms) if (all || r.id === room.id) Object.assign(r, p); });
+  return html`<div class="box">
+    <div class="box-h" style="cursor:pointer" onClick=${() => setOpen(!open)}><span>🎨 Стил${cur ? html` <span class="mu" style="font-weight:500">· ${cur.name}</span>` : ''}</span><span class="mu" style="font-size:12px">${open ? 'скрий' : cur ? 'смени' : 'избери'}</span></div>
+    ${open ? html`<div class="sty-g">${STYLES.map((st) => html`<button class=${'sty' + (cur && cur.id === st.id ? ' on' : '')} disabled=${!canEdit} onClick=${() => setR({ style: st.id })} title=${st.note}>
+        <span class="sty-sw"><i style=${{ background: st.walls }}></i><i style=${{ background: st.floor[1] }}></i><i style=${{ background: st.soft }}></i><i style=${{ background: st.wood }}></i><i style=${{ background: st.accent }}></i></span>
+        <b>${st.name}</b><small class="mu">${st.note}</small></button>`)}</div>
+      ${cur ? html`<span class="mu" style="font-size:12.5px">Под: ${cur.floorName}. Стени: ${cur.wallName}. Ако добавиш истински материал за пода или стените, в 3D се вижда той.</span>` : html`<span class="mu" style="font-size:12.5px">Избери стил, за да видиш стаята в 3D с неговите цветове.</span>`}
+      ${canEdit && cur ? html`<label class="row" style="gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" checked=${room.styleFurn !== false} onChange=${(e) => setR({ styleFurn: e.target.checked })}/> Мебелите в цветовете на стила (без тези с избран цвят)</label>
+        <div class="actions"><button class="btn sm" onClick=${() => setR({ style: cur.id, styleFurn: room.styleFurn }, true)}>Същият стил за всички стаи</button><button class="btn sm ghost" onClick=${() => setR({ style: '' })}>Без стил</button></div>` : null}` : null}
+  </div>`;
+}
+
 function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit, pid }) {
   if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
   const dis = !canEdit;
@@ -246,6 +262,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     </div>
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('calc')}>🧮 Колко материал трябва</button>` : null}
+    <${StyleBox} doc=${doc} room=${room} mut=${mut} canEdit=${canEdit}/>
     ${canEdit ? html`<button class="btn" style="justify-self:start" onClick=${() => setModal('kitchen')}>🍳 Кухня: шкафове и уреди наведнъж</button>` : null}
     ${canEdit ? html`<${SnapButton} doc=${doc} room=${room} mut=${mut} pid=${pid}/>` : null}
     <button class="btn" style="justify-self:start" onClick=${() => printForCrew(doc, [room])} title="Чертеж с размерите, вратите, прозорците и материалите, без цени">🖨 Отпечатай за майстора</button>

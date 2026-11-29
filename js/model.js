@@ -548,5 +548,29 @@ export function roomFinishes(doc, room) {
     if (it.roomId !== room.id) continue;
     const f = finishOf(it); if (f && !out[f.surf]) out[f.surf] = f;
   }
+  // без избран материал: подът и стените идват от стила на стаята
+  const st = styleOf(room);
+  if (st) {
+    if (!out.floor) out.floor = { id: null, name: st.floorName + ' (стил)', surf: 'floor', pat: st.floor[0], tw: st.floor[2] || 60, td: st.floor[3] || 60, color: st.floor[1], sure: true, style: true };
+    if (!out.walls) out.walls = { id: null, name: st.wallName + ' (стил)', surf: 'walls', pat: 'paint', tw: 60, td: 60, color: st.walls, sure: true, style: true };
+  }
   return out;
+}
+
+// Готови стилове: цвят на стените, под и цветове на мебелите (меки и дървени части)
+export const STYLES = [
+  { id: 'scandi', name: 'Скандинавски', walls: '#f3f0ea', wallName: 'Бяла боя, топла', floor: ['wood', '#dcc39c'], floorName: 'Светъл дъб', soft: '#c9c6bf', wood: '#d9bf96', accent: '#7f9c8a', note: 'светло, дърво, сиво и зелено' },
+  { id: 'japandi', name: 'Японди', walls: '#ebe4d8', wallName: 'Пясъчна боя', floor: ['wood', '#c8ab83'], floorName: 'Натурален дъб', soft: '#b3a794', wood: '#6f5a46', accent: '#4a4a45', note: 'спокойно, бежово и тъмно дърво' },
+  { id: 'modern', name: 'Модерен', walls: '#e6e5e2', wallName: 'Светлосива боя', floor: ['tile', '#c4c2bd', 120, 60], floorName: 'Гранитогрес 120×60 сив', soft: '#55595e', wood: '#35353a', accent: '#c7a26b', note: 'сиво, графит и златисто' },
+  { id: 'classic', name: 'Класически', walls: '#efe2cc', wallName: 'Кремава боя', floor: ['wood', '#93633d'], floorName: 'Паркет орех', soft: '#7c5a48', wood: '#6a4529', accent: '#a88b55', note: 'топло, орех и кафяво' },
+  { id: 'industrial', name: 'Индустриален', walls: '#bdb8b1', wallName: 'Бетонов ефект', floor: ['wood', '#6c5541'], floorName: 'Тъмен дъб', soft: '#8b5a3a', wood: '#2c2c2c', accent: '#4c5560', note: 'бетон, черен метал и кожа' },
+  { id: 'boho', name: 'Бохо', walls: '#ead9c3', wallName: 'Топъл пясък', floor: ['wood', '#b98b5d'], floorName: 'Мед дъб', soft: '#c48a5f', wood: '#a37a4f', accent: '#6f8a5c', note: 'теракота, ратан и растения' },
+];
+export const styleOf = (room) => (room && room.style && STYLES.find((s) => s.id === room.style)) || null;
+const SOFT_KINDS = ['sofa', 'armchair', 'corner', 'bed', 'chair'];
+const APPL_KINDS = ['tv', 'fridge', 'washer', 'oven', 'hob', 'hood', 'ac', 'ksink', 'sink', 'toilet', 'bath', 'shower'];
+// цветът на мебел по стила (само ако не е избран собствен цвят)
+export function styleColor(room, kind) {
+  const st = styleOf(room); if (!st || room.styleFurn === false || APPL_KINDS.includes(kind)) return null;
+  return SOFT_KINDS.includes(kind) ? st.soft : st.wood;
 }

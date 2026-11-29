@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290020';
-import { foreignOps } from './fitrooms.js?v=2611290020';
-import { layoutRooms } from './overview.js?v=2611290020';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290020';
+import { styleColor, eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611290022';
+import { foreignOps } from './fitrooms.js?v=2611290022';
+import { layoutRooms } from './overview.js?v=2611290022';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2611290022';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
@@ -319,7 +319,8 @@ export function mount3D(el, doc, room, opts = {}) {
         m.userData.item = it.id;
         return m;
       };
-      if (it.color) group.add(place(it.color));
+      const sc = styleColor(room, kind);
+      if (it.color || sc) group.add(place(it.color || sc));
       else {
         const m = place(null); group.add(m);
         if (e.img) imageColor(e.img).then((c) => { if (c && m.parent && my === gen) { const n = place(c); group.remove(m); group.add(n); applyLight(); } });
