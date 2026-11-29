@@ -479,3 +479,7 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .sty small{font-size:11.5px;line-height:1.3}
 .sty-sw{display:flex;height:18px;border-radius:6px;overflow:hidden;margin-bottom:3px}
 .sty-sw i{flex:1}
+.tpl-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.tpl{display:grid;gap:3px;text-align:left;padding:10px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf);cursor:pointer;font-size:13.5px}
+.tpl.on{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac);background:var(--ac-bg)}
+.tpl small{font-size:11.5px;line-height:1.3}

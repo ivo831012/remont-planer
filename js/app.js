@@ -1,10 +1,11 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290022';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290022';
-import { OfferPage } from './offers.js?v=2611290022';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290022';
-import { Workspace } from './workspace.js?v=2611290022';
+import * as B from './backend.js?v=2611290026';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290026';
+import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2611290026';
+import { OfferPage } from './offers.js?v=2611290026';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290026';
+import { Workspace } from './workspace.js?v=2611290026';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
@@ -78,13 +79,17 @@ function Projects({ user }) {
   const [list, setList] = useState(null);
   const [newOpen, setNewOpen] = useState(false);
   const [name, setName] = useState('');
-  const [blank, setBlank] = useState(false);
+  const [tpl, setTpl] = useState('sample'), [reno, setReno] = useState(true), [furn, setFurn] = useState(true), [copyId, setCopyId] = useState('');
+  const [busy, setBusy] = useState(false);
   const load = () => B.listProjects().then(setList).catch((e) => { toast(e.message); setList([]); });
   useEffect(load, []);
   const create = async () => {
-    const doc = newProject(name.trim() || 'Моят ремонт');
-    if (blank) { doc.items = []; doc.rooms = doc.rooms.slice(0, 1); doc.rooms[0].name = 'Стая 1'; }
-    try { const id = await B.createProject(doc); go('#/p/' + id); } catch (e) { toast(e.message); }
+    if (busy) return; setBusy(true);
+    const nm = name.trim() || 'Моят ремонт';
+    try {
+      const doc = tpl === 'copy' ? cloneAsTemplate((await B.loadProject(copyId)).doc, nm) : buildTemplate(tpl, nm, { reno, furn });
+      const id = await B.createProject(doc); go('#/p/' + id);
+    } catch (e) { toast(e.message); setBusy(false); }
   };
   const mine = (list || []).filter((p) => p.role === 'owner'), shared = (list || []).filter((p) => p.role !== 'owner');
   const card = (p) => html`<button class="pcard" onClick=${() => go('#/p/' + p.id)}>
@@ -104,9 +109,15 @@ function Projects({ user }) {
       <button class="pcard new" onClick=${() => setNewOpen(true)}>${I.plus()} Нов проект</button>
       ${mine.map(card)}</div>
       ${shared.length ? html`<h2 class="section-h">Споделени с мен</h2><div class="projs-grid">${shared.map(card)}</div>` : null}`}
-    ${newOpen ? html`<${Modal} title="Нов проект" onClose=${() => setNewOpen(false)} footer=${html`<button class="btn" onClick=${() => setNewOpen(false)}>Отказ</button><button class="btn pri" onClick=${create}>Създай</button>`}>
+    ${newOpen ? html`<${Modal} title="Нов проект" wide onClose=${() => setNewOpen(false)} footer=${html`<button class="btn" onClick=${() => setNewOpen(false)}>Отказ</button><button class="btn pri" disabled=${busy || (tpl === 'copy' && !copyId)} onClick=${create}>${busy ? 'Създавам…' : 'Създай'}</button>`}>
       <label class="fld"><span>Име</span><${TextIn} value=${name} onChange=${setName} placeholder="напр. Апартамент Лозенец" autofocus onKeyDown=${(e) => e.key === 'Enter' && create()}/></label>
-      <div class="chips"><button class=${'chip' + (!blank ? ' on' : '')} onClick=${() => setBlank(false)}>С примерни стаи и мебели</button><button class=${'chip' + (blank ? ' on' : '')} onClick=${() => setBlank(true)}>Празен</button></div>
+      <div class="fld"><span>Започни от</span><div class="tpl-g">${TEMPLATES.map((t) => html`<button class=${'tpl' + (tpl === t.id ? ' on' : '')} onClick=${() => setTpl(t.id)}><b>${t.name}</b><small class="mu">${t.note}</small></button>`)}
+        ${mine.length ? html`<button class=${'tpl' + (tpl === 'copy' ? ' on' : '')} onClick=${() => { setTpl('copy'); if (!copyId) setCopyId(mine[0].id); }}><b>Копие на мой проект</b><small class="mu">същите стаи и позиции, без снимки и плащания</small></button>` : null}</div></div>
+      ${tpl === 'copy' ? html`<label class="fld"><span>Кой проект</span><select class="in" value=${copyId} onChange=${(e) => setCopyId(e.target.value)}>${mine.map((p) => html`<option value=${p.id}>${p.name}</option>`)}</select></label>` : null}
+      ${(TEMPLATES.find((t) => t.id === tpl) || {}).rooms ? html`<div class="row" style="gap:14px;flex-wrap:wrap;font-size:13px">
+        <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" checked=${reno} onChange=${(e) => setReno(e.target.checked)}/> Материали, труд и етапи за ремонта</label>
+        <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" checked=${furn} onChange=${(e) => setFurn(e.target.checked)}/> Мебели и уреди</label></div>
+        <span class="mu" style="font-size:12.5px">Цените са ориентировъчни. Размерите на стаите ги смени после, а количествата се преизчисляват сами.</span>` : null}
       <span class="mu" style="font-size:12.5px">После можеш да качиш схема на имота и стаите ще се създадат от нея.</span>
     <//>` : null}
   </div>`;

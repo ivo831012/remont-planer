@@ -1,7 +1,7 @@
 // Отпечатване (или запис като PDF): списък за пазаруване и разгънат бюджет.
-import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290022';
-import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName, PTS, ptType } from './model.js?v=2611290022';
-import { budgetRows, groupRows } from './budget.js?v=2611290022';
+import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611290026';
+import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName, PTS, ptType } from './model.js?v=2611290026';
+import { budgetRows, groupRows } from './budget.js?v=2611290026';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
