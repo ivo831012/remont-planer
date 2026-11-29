@@ -1,11 +1,11 @@
 // 2D скица на стаята в мащаб: стени, врати, прозорци, мебели с влачене.
 import { html, useState, useEffect, useRef, useMemo } from '../vendor/preact-htm.js';
-import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall, PTS, ptType, pointCount } from './model.js?v=2611290009';
-import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290009';
-import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290009';
-import { layoutRooms, seg } from './overview.js?v=2611290009';
-import { imageColor } from './imgcolor.js?v=2611290009';
-import { I, NumIn } from './ui.js?v=2611290009';
+import { eff, footprint, num, roomFinishes, isMounted, wallOf, roomPoly, roomWalls, slopeRun, rotOf, rotFacing, itemCorners, isTerraceWall, PTS, ptType, pointCount } from './model.js?v=2611290012';
+import { moveVertex, moveWall, setWallLen, isRect, insertVertex, removeVertex, ensurePoly as ensurePolyNb } from './shapeedit.js?v=2611290012';
+import { foreignOps, neighbourWalls, sharedWall, facing, T as TW } from './fitrooms.js?v=2611290012';
+import { layoutRooms, seg } from './overview.js?v=2611290012';
+import { imageColor } from './imgcolor.js?v=2611290012';
+import { I, NumIn } from './ui.js?v=2611290012';
 
 const T = 14; // дебелина на стената, см
 const SNAP = 5;

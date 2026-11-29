@@ -1,18 +1,19 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290009';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290009';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290009';
-import { parseDims, parsePrice } from './model.js?v=2611290009';
-import { bookmarkletHref } from './bookmarklet.js?v=2611290009';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290009';
-import { roleName } from './app.js?v=2611290009';
-import { sharedWall } from './fitrooms.js?v=2611290009';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290009';
-import { Stages, StageSelect } from './stages.js?v=2611290009';
-import { calcText } from './matcalc.js?v=2611290009';
-import { ShopSearch } from './shopsearch.js?v=2611290009';
-import { printShopping, printForCrew } from './printout.js?v=2611290009';
+import * as B from './backend.js?v=2611290012';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS } from './model.js?v=2611290012';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611290012';
+import { parseDims, parsePrice } from './model.js?v=2611290012';
+import { bookmarkletHref } from './bookmarklet.js?v=2611290012';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611290012';
+import { roleName } from './app.js?v=2611290012';
+import { sharedWall } from './fitrooms.js?v=2611290012';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611290012';
+import { Offers } from './offers.js?v=2611290012';
+import { Stages, StageSelect } from './stages.js?v=2611290012';
+import { calcText } from './matcalc.js?v=2611290012';
+import { ShopSearch } from './shopsearch.js?v=2611290012';
+import { printShopping, printForCrew } from './printout.js?v=2611290012';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 const TABS = [['details', 'Детайли'], ['timeline', 'График'], ['shop', 'Пазаруване'], ['crew', 'Майстори'], ['more', 'Още']];
@@ -386,7 +387,8 @@ function Shopping({ doc, mut, canEdit, hp, m, select, setRoomId }) {
 }
 
 // ---------------- Майстори ----------------
-function Crew({ doc, mut, canEdit, m }) {
+function Crew(props) {
+  const { doc, mut, canEdit, m } = props;
   const list = doc.contractors || [];
   const [open, setOpen] = useState(null);
   const add = () => { const id = uid(); mut((d) => { d.contractors = d.contractors || []; d.contractors.push({ id, name: 'Нов майстор', trade: '', phone: '', price: 0, start: '', end: '', payments: [] }); }); setOpen(id); };
@@ -416,7 +418,8 @@ function Crew({ doc, mut, canEdit, m }) {
             ${canEdit ? html`<button class="btn ghost sm icon" onClick=${() => mut((d) => { const x = d.contractors.find((x) => x.id === c.id); x.payments = x.payments.filter((y) => y.id !== p.id); })} aria-label="Махни">${I.x()}</button>` : null}</div>`)}
           ${canEdit ? html`<div class="actions"><button class="btn sm" onClick=${() => mut((d) => { d.contractors.find((x) => x.id === c.id).payments.push({ id: uid(), date: todayStr(), amount: 0, note: (c.payments || []).length ? '' : 'капаро' }); })}>${I.plus()} Плащане</button>
             <span class="grow"></span><button class="btn sm danger" onClick=${() => { if (confirm('Да махна ли майстора?')) mut((d) => { d.contractors = d.contractors.filter((x) => x.id !== c.id); }); }}>${I.trash()}</button></div>` : null}` : null}
-      </div>`; })}`;
+      </div>`; })}
+    <${Offers} ...${props}/>`;
 }
 
 // ---------------- Още: ток, снимки, експорт ----------------

@@ -1,9 +1,10 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611290009';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290009';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290009';
-import { Workspace } from './workspace.js?v=2611290009';
+import * as B from './backend.js?v=2611290012';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2611290012';
+import { OfferPage } from './offers.js?v=2611290012';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2611290012';
+import { Workspace } from './workspace.js?v=2611290012';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
@@ -196,8 +197,10 @@ function App() {
   if (jm) { try { sessionStorage.setItem('rp.join', jm[1]); } catch {} }
   let pendingJoin = null; try { pendingJoin = sessionStorage.getItem('rp.join'); } catch {}
 
+  const om = hash.match(/^#\/offer\/([\w-]+)/);
   let view;
-  if (user === undefined) view = html`<div class="boot">Зареждане…</div>`;
+  if (om) view = html`<${OfferPage} token=${om[1]}/>`; // майсторът не влиза в акаунт
+  else if (user === undefined) view = html`<div class="boot">Зареждане…</div>`;
   else if (hash.startsWith('#/new-password') && user) view = html`<${NewPassword}/>`;
   else if (!user) view = html`<${Auth} joining=${!!pendingJoin}/>`;
   else if (jm || pendingJoin) view = html`<${Join} token=${jm ? jm[1] : pendingJoin} user=${user}/>`;

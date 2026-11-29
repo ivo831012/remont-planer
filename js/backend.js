@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611290009';
-import { uid } from './model.js?v=2611290009';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2611290012';
+import { uid } from './model.js?v=2611290012';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
@@ -199,4 +199,37 @@ export async function analyzePlan(canvas) {
   }
   if (data && data.error) throw new Error(data.error);
   return data;
+}
+
+// ---------- Оферти от майстори по линк ----------
+// Заявката е отделен текст (не целия проект). Майсторът вижда само нея и праща оферта без акаунт.
+const missingOffers = (e) => /offer_requests|get_offer_request|submit_offer|schema cache|does not exist/i.test(String(e && e.message || e))
+  ? new Error('Офертите още не са включени в базата. Пусни файла supabase/offers.sql в Supabase → SQL Editor.') : e;
+export async function createOfferRequest(pid, title, body) {
+  if (!cloud) { const tok = uid() + uid(); const all = LS.get('rp.offreq', []); all.push({ token: tok, project_id: pid, title, body, revoked: false, created_at: new Date().toISOString() }); LS.set('rp.offreq', all); return tok; }
+  try { const d = chk(await sb.from('offer_requests').insert({ project_id: pid, title, body }).select('token').single()); return d.token; } catch (e) { throw missingOffers(e); }
+}
+export async function listOfferRequests(pid) {
+  if (!cloud) { const offs = LS.get('rp.offers', []); return LS.get('rp.offreq', []).filter((r) => r.project_id === pid && !r.revoked).map((r) => ({ ...r, offers: offs.filter((o) => o.token === r.token) })); }
+  try {
+    const rs = chk(await sb.from('offer_requests').select('*').eq('project_id', pid).eq('revoked', false).order('created_at', { ascending: false }));
+    const os = rs.length ? chk(await sb.from('offers').select('*').eq('project_id', pid).order('price')) : [];
+    return rs.map((r) => ({ ...r, offers: os.filter((o) => o.token === r.token) }));
+  } catch (e) { throw missingOffers(e); }
+}
+export async function revokeOfferRequest(tok) {
+  if (!cloud) { LS.set('rp.offreq', LS.get('rp.offreq', []).map((r) => (r.token === tok ? { ...r, revoked: true } : r))); return; }
+  chk(await sb.from('offer_requests').update({ revoked: true }).eq('token', tok));
+}
+export async function deleteOffer(id) {
+  if (!cloud) { LS.set('rp.offers', LS.get('rp.offers', []).filter((o) => o.id !== id)); return; }
+  chk(await sb.from('offers').delete().eq('id', id));
+}
+export async function getOfferRequest(tok) {
+  if (!cloud) { const r = LS.get('rp.offreq', []).find((x) => x.token === tok && !x.revoked); return r ? { title: r.title, body: r.body } : null; }
+  try { return chk(await sb.rpc('get_offer_request', { tok })); } catch (e) { throw missingOffers(e); }
+}
+export async function submitOffer(tok, o) {
+  if (!cloud) { const all = LS.get('rp.offers', []); all.push({ id: uid(), token: tok, ...o, created_at: new Date().toISOString() }); LS.set('rp.offers', all); return true; }
+  return chk(await sb.rpc('submit_offer', { tok, p_name: o.name, p_phone: o.phone || '', p_trade: o.trade || '', p_price: Number(o.price) || 0, p_days: o.days === '' || o.days == null ? null : Math.round(Number(o.days)), p_start: o.start_date || null, p_note: o.note || '' }));
 }
