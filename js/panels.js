@@ -1,21 +1,21 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2612011542';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2612011542';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2612011542';
-import { parseDims, parsePrice } from './model.js?v=2612011542';
-import { bookmarkletHref } from './bookmarklet.js?v=2612011542';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2612011542';
-import { roleName } from './app.js?v=2612011542';
-import { sharedWall } from './fitrooms.js?v=2612011542';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount, floorsOf, floorOf, multiFloor, addFloor, roomLabel } from './model.js?v=2612011542';
-import { Receipts } from './receipt.js?v=2612011542';
-import { Offers } from './offers.js?v=2612011542';
-import { Stages, StageSelect } from './stages.js?v=2612011542';
-import { calcText } from './matcalc.js?v=2612011542';
-import { ShopSearch } from './shopsearch.js?v=2612011542';
-import { printShopping, printForCrew } from './printout.js?v=2612011542';
-import { setWallLen, wallSide } from './shapeedit.js?v=2612011542';
+import * as B from './backend.js?v=2612011548';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2612011548';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2612011548';
+import { parseDims, parsePrice } from './model.js?v=2612011548';
+import { bookmarkletHref } from './bookmarklet.js?v=2612011548';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2612011548';
+import { roleName } from './app.js?v=2612011548';
+import { sharedWall } from './fitrooms.js?v=2612011548';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount, floorsOf, floorOf, multiFloor, addFloor, roomLabel } from './model.js?v=2612011548';
+import { Receipts } from './receipt.js?v=2612011548';
+import { Offers } from './offers.js?v=2612011548';
+import { Stages, StageSelect } from './stages.js?v=2612011548';
+import { calcText } from './matcalc.js?v=2612011548';
+import { ShopSearch } from './shopsearch.js?v=2612011548';
+import { printShopping, printForCrew } from './printout.js?v=2612011548';
+import { setWallLen, wallSide } from './shapeedit.js?v=2612011548';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 // Десният панел: детайлите на избраното (стая, позиция, врата/прозорец)

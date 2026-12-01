@@ -1,8 +1,8 @@
 // Разбивка на бюджета: по категории или по стаи; клик на група показва отделните позиции.
 import { html, useState } from '../vendor/preact-htm.js';
-import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num, roomLabel, multiFloor, floorsOf, floorOf } from './model.js?v=2612011542';
-import { Modal, I } from './ui.js?v=2612011542';
-import { printBudget } from './printout.js?v=2612011542';
+import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num, roomLabel, multiFloor, floorsOf, floorOf } from './model.js?v=2612011548';
+import { Modal, I } from './ui.js?v=2612011548';
+import { printBudget } from './printout.js?v=2612011548';
 
 export function budgetRows(doc) {
   const roomName = (id) => roomLabel(doc, doc.rooms.find((r) => r.id === id)) || 'Целия апартамент';

@@ -1,23 +1,24 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2612011542';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, floorsOf, floorOf, floorRooms, multiFloor, floorName, addFloor, roomLabel, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2612011542';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2612011542';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2612011542';
-import { CalcModal } from './matcalc.js?v=2612011542';
-import { AddRoomModal } from './addroom.js?v=2612011542';
-import { fitRooms } from './fitrooms.js?v=2612011542';
-import { layoutRooms } from './overview.js?v=2612011542';
-import { Plan2D } from './plan2d.js?v=2612011542';
-import { ImportModal } from './importplan.js?v=2612011542';
-import { KitchenModal } from './kitchen.js?v=2612011542';
-import { Overview } from './overview.js?v=2612011542';
-import { BudgetModal } from './budget.js?v=2612011542';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2612011542';
-import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2612011542';
-import { ReceiptModal } from './receipt.js?v=2612011542';
-import { SignalsModal } from './signals.js?v=2612011542';
-import { go, toggleTheme, roleName, PALETTES, getPalette, setPalette } from './app.js?v=2612011542';
+import * as B from './backend.js?v=2612011548';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, floorsOf, floorOf, floorRooms, multiFloor, floorName, addFloor, roomLabel, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2612011548';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2612011548';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2612011548';
+import { CalcModal } from './matcalc.js?v=2612011548';
+import { AddRoomModal } from './addroom.js?v=2612011548';
+import { fitRooms } from './fitrooms.js?v=2612011548';
+import { layoutRooms } from './overview.js?v=2612011548';
+import { Plan2D } from './plan2d.js?v=2612011548';
+import { ImportModal } from './importplan.js?v=2612011548';
+import { KitchenModal } from './kitchen.js?v=2612011548';
+import { Overview } from './overview.js?v=2612011548';
+import { BudgetModal } from './budget.js?v=2612011548';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2612011548';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2612011548';
+import { ReceiptModal } from './receipt.js?v=2612011548';
+import { PriceBell, watched, checkPrices, applyPrices, applyServerAlerts, summary, CHECK_EVERY_H } from './pricewatch.js?v=2612011548';
+import { SignalsModal } from './signals.js?v=2612011548';
+import { go, toggleTheme, roleName, PALETTES, getPalette, setPalette } from './app.js?v=2612011548';
 
 export function Workspace({ pid, user, pub }) { // pub: код от линк само за разглеждане (без акаунт)
   const [doc, setDoc0] = useState(null);
@@ -126,6 +127,42 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   });
 
+  // ---- Следене на цените: промените от облака + сама проверка веднъж на ден ----
+  const [pwBusy, setPwBusy] = useState(false);
+  const pwBusyRef = useRef(false);
+  const runPriceCheck = async (silent) => {
+    const d0 = docRef.current; if (!d0 || pwBusyRef.current) return;
+    if (!B.cloud) { if (!silent) toast('Проверката на цените работи след свързване на облака.'); return; }
+    const n = watched(d0).length;
+    if (!n) { if (!silent) toast('Няма позиции с линк към магазин.'); return; }
+    pwBusyRef.current = true; setPwBusy(true); if (!silent) toast(`Проверявам ${n} ${n === 1 ? 'цена' : 'цени'}…`, 10000);
+    try {
+      const { res, failed, total } = await checkPrices(d0, B.fetchProduct);
+      const d = structuredClone(docRef.current); const ch = applyPrices(d, res, failed, total); commit(d, true); // без „Отмени“
+      const ok = Object.keys(res).length;
+      if (ch.length) toast(summary(ch, d) + ' Подробности в иконата с етикета горе.', 6500);
+      else if (!silent) toast(ok ? `Проверих ${ok} от ${total} цени. Няма промени.` : 'Не успях да проверя цените. Магазините не позволяват автоматично четене или функцията fetch-product не е включена.', 5500);
+    } finally { pwBusyRef.current = false; setPwBusy(false); }
+  };
+  useEffect(() => {
+    if (!doc || pub || !B.cloud || meta.hide || !(meta.role === 'owner' || meta.role === 'editor')) return;
+    const t = setTimeout(async () => {
+      let at = null;
+      try {
+        const r = await B.takePriceAlerts(pid); at = r.at;
+        if (r.rows.length && docRef.current) {
+          const d = structuredClone(docRef.current); const ch = applyServerAlerts(d, r.rows);
+          commit(d, true); await B.markPriceAlerts(r.rows.map((x) => x.id));
+          if (ch.length) toast(summary(ch, d) + ' Подробности в иконата с етикета горе.', 6500);
+        }
+      } catch (e) { /* облачната проверка не е включена */ }
+      const d = docRef.current; if (!d || d.pricesHidden) return;
+      const last = Math.max(at ? Date.parse(at) : 0, d.priceCheck ? Date.parse(d.priceCheck.at) || 0 : 0);
+      if (Date.now() - last > CHECK_EVERY_H * 3600e3) runPriceCheck(true);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [!!doc]);
+
   // маркираната мебел/уред се помни, за да може отметката „+ Планер“ да предложи замяна
   useEffect(() => {
     if (!doc || !canEdit) return;
@@ -219,28 +256,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
   const selectFromPlan = (id) => { if (narrow && doc.items.some((i) => i.id === id)) { setSelId(id); setTab('details'); } else select(id); };
   const select = (id) => { if (id && sec !== 'plan' && sec !== 'costs' && doc.items.some((i) => i.id === id)) setSec('costs'); setSelId(id); setTab('details'); if (narrow && id) setSheet(true); };
 
-  const refreshPrices = async () => {
-    if (!B.cloud) { toast('Обновяването на цените работи след свързване на облака.'); return; }
-    const targets = doc.items.filter((i) => eff(i).url && i.watch !== false);
-    if (!targets.length) { toast('Няма позиции с линк към магазин.'); return; }
-    toast(`Проверявам ${targets.length} цени…`, 10000);
-    const results = {};
-    let ok = 0, cheaper = 0;
-    for (const it of targets) {
-      try { const r = await B.fetchProduct(eff(it).url); if (r && r.price) { results[it.id] = r; ok++; } } catch {}
-    }
-    mut((d) => {
-      for (const it of d.items) {
-        const r = results[it.id]; if (!r) continue;
-        const old = Number(eff(it).price) || 0;
-        const tgt = it.variants && it.variants.length ? it.variants[Math.min(it.vi || 0, it.variants.length - 1)] : it;
-        tgt.price = r.price;
-        it.priceHistory = [...(it.priceHistory || []), { t: todayStr(), p: r.price }].slice(-30);
-        if (r.price < old) cheaper++;
-      }
-    });
-    toast(`Обнових ${ok} от ${targets.length} цени.${cheaper ? ` ${cheaper} са поевтинели.` : ''}`, 5000);
-  };
+  const refreshPrices = () => runPriceCheck(false);
 
   // ---- Изглед ----
   const groups = CATS.map((c) => ({ ...c, items: doc.items.filter((i) => i.cat === c.id && (scope === 'all' || i.roomId === room?.id)) })).filter((g) => g.items.length);
@@ -348,6 +364,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
       <span class="grow"></span>
       <div class="top-actions">
         ${canEdit ? html`<button class="btn ghost icon" onClick=${undo} disabled=${!hist.current.length} title="Отмени (Ctrl+Z)" aria-label="Отмени">${I.undo()}</button><button class="btn ghost icon" onClick=${redo} disabled=${!future.current.length} title="Върни (Ctrl+Y)" aria-label="Върни">${I.redo()}</button>` : null}
+        ${B.cloud && !pub && !meta.hide && !hp ? html`<${PriceBell} doc=${doc} pid=${pid} busy=${pwBusy} canCheck=${canEdit} onCheck=${refreshPrices} onOpen=${(id) => { setSec('costs'); openItem(id); }} onClear=${canEdit ? () => mut((d) => { d.priceAlerts = []; }) : null}/>` : null}
         ${meta.role === 'owner' ? html`<button class="btn shareb" onClick=${() => setModal('share')} title="Сподели">${I.share()}<span class="lbl">Сподели</span></button>` : null}
         <span class="desk-add">${!narrow ? addBtn : null}</span>
         <div class="menu">
@@ -355,7 +372,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
           ${menu ? html`<div class="menu-pop" onClick=${() => setMenu(false)}>
             ${B.cloud && user ? html`<div class="mu">${user.email}</div>` : null}
             ${canEdit ? html`<button onClick=${() => setModal('settings')}>${I.edit()} Име и бюджет</button>` : null}
-            ${canEdit && !hp ? html`<button onClick=${refreshPrices}>${I.refresh()} Обнови цените от магазините</button>` : null}
+            ${canEdit && !hp ? html`<button onClick=${refreshPrices}>${I.refresh()} Провери цените сега</button>` : null}
             <button onClick=${toggleTheme}>${I.moon()} Светла или тъмна тема</button>
             <button onClick=${() => setModal('palette')}>${I.palette()} Цветова схема</button>
             ${pub ? null : html`<button onClick=${() => { flush(); go('#/'); }}>${I.list()} Всички проекти</button>`}
@@ -428,7 +445,7 @@ function View3D({ doc, room, all, stack, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2612011542').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, stack, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2612011548').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, stack, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);

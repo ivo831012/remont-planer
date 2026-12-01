@@ -1,11 +1,11 @@
 // Входна точка: вход, списък с проекти, присъединяване по линк.
 import { html, render, useState, useEffect, useMemo } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2612011542';
-import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2612011542';
-import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2612011542';
-import { OfferPage } from './offers.js?v=2612011542';
-import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2612011542';
-import { Workspace, PaletteModal } from './workspace.js?v=2612011542';
+import * as B from './backend.js?v=2612011548';
+import { newProject, newItem, parseDims, parsePrice, todayStr, eff } from './model.js?v=2612011548';
+import { TEMPLATES, buildTemplate, cloneAsTemplate } from './templates.js?v=2612011548';
+import { OfferPage } from './offers.js?v=2612011548';
+import { I, Toast, toast, Modal, TextIn } from './ui.js?v=2612011548';
+import { Workspace, PaletteModal } from './workspace.js?v=2612011548';
 
 // Тема (светла/тъмна), запомнена на устройството
 try { const t = localStorage.getItem('rp.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}

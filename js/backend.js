@@ -1,6 +1,6 @@
 // Връзка с данните: Supabase (акаунти, синхронизация, споделяне) или само това устройство.
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2612011542';
-import { uid } from './model.js?v=2612011542';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js?v=2612011548';
+import { uid } from './model.js?v=2612011548';
 
 export const cloud = !!(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
 export const sb = cloud ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, autoRefreshToken: true } }) : null;
@@ -194,6 +194,21 @@ export async function fetchProduct(url) {
   }
   if (data && data.error) throw new Error(data.error);
   return data; // { name, price, currency, image, store }
+}
+
+// ---------- Следене на цените в облака (supabase/price-watch.sql + функцията check-prices) ----------
+// Взима непоказаните промени, открити докато приложението е затворено. Ако таблиците ги няма, връща празно.
+export async function takePriceAlerts(pid) {
+  if (!cloud) return { rows: [], at: null };
+  const [a, s] = await Promise.all([
+    sb.from('price_alerts').select('*').eq('project_id', pid).eq('applied', false).order('created_at'),
+    sb.from('price_watch_state').select('checked_at').eq('project_id', pid).maybeSingle(),
+  ]);
+  return { rows: a.error ? [] : a.data || [], at: s.error || !s.data ? null : s.data.checked_at };
+}
+export async function markPriceAlerts(ids) {
+  if (!cloud || !ids.length) return;
+  await sb.from('price_alerts').update({ applied: true }).in('id', ids);
 }
 
 // ---------- Разчитане на схема с AI ----------

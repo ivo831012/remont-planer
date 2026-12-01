@@ -1,7 +1,7 @@
 // Всички сигнали (събития) на проекта в един списък: проблеми, внимание, добри новини.
 import { html } from '../vendor/preact-htm.js';
-import { roomLabel } from './model.js?v=2612011542';
-import { Modal, I } from './ui.js?v=2612011542';
+import { roomLabel } from './model.js?v=2612011548';
+import { Modal, I } from './ui.js?v=2612011548';
 
 const KINDS = [
   { k: 'bad', name: 'Проблеми', tl: 'r', ic: 'info' },
