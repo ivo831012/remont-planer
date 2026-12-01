@@ -574,3 +574,27 @@ export function styleColor(room, kind) {
   const st = styleOf(room); if (!st || room.styleFurn === false || APPL_KINDS.includes(kind)) return null;
   return SOFT_KINDS.includes(kind) ? st.soft : st.wood;
 }
+
+// ---- Етажи: един проект може да има няколко етажа (мезонет, къща). Бюджетът и етапите са общи. ----
+// doc.floors = [{id, name}], room.floor = id. Без doc.floors проектът е с един етаж (id 'f1').
+export const F1 = 'f1';
+export function floorsOf(doc) { return doc && Array.isArray(doc.floors) && doc.floors.length ? doc.floors : [{ id: F1, name: 'Етаж 1' }]; }
+export const multiFloor = (doc) => floorsOf(doc).length > 1;
+export function floorOf(doc, r) { const fs = floorsOf(doc); return r && fs.some((f) => f.id === r.floor) ? r.floor : fs[0].id; }
+export const floorName = (doc, id) => (floorsOf(doc).find((f) => f.id === id) || floorsOf(doc)[0]).name;
+export const floorRooms = (doc, fid) => doc.rooms.filter((r) => floorOf(doc, r) === fid);
+// името на стаята с етажа, когато етажите са повече от един (за списъци, бюджет, печат)
+export function roomLabel(doc, r) { return r ? (multiFloor(doc) ? `${r.name} · ${floorName(doc, floorOf(doc, r))}` : r.name) : ''; }
+// стаите във височина: всеки етаж започва над най-високата стая на долния (+ плоча)
+export function floorElev(doc, slab = 30) {
+  const out = {}; let y = 0;
+  for (const f of floorsOf(doc)) { out[f.id] = y; const rs = floorRooms(doc, f.id); y += (rs.length ? Math.max(...rs.map((r) => Number(r.h) || 260)) : 260) + slab; }
+  return out;
+}
+// нов етаж: при първия допълнителен всички стаи получават изрично етаж 1
+export function addFloor(d, name) {
+  if (!Array.isArray(d.floors) || !d.floors.length) d.floors = [{ id: F1, name: 'Етаж 1' }];
+  for (const r of d.rooms) if (!d.floors.some((f) => f.id === r.floor)) r.floor = d.floors[0].id;
+  const f = { id: uid(), name: name || `Етаж ${d.floors.length + 1}` };
+  d.floors.push(f); return f;
+}

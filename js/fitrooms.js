@@ -1,11 +1,12 @@
 // Стаите като едно цяло: общи стени между съседни стаи, затваряне на процепите, общи врати и прозорци.
 // Всяка стая си остава отделен полигон (room.poly + planX/planY), но две стени, които гледат една към друга
 // на разстояние една дебелина (T), се смятат за една обща стена.
-import { roomWalls, roomPoly } from './model.js?v=2611291320';
-import { layoutRooms } from './overview.js?v=2611291320';
-import { ensurePoly, normalize } from './shapeedit.js?v=2611291320';
+import { roomWalls, roomPoly } from './model.js?v=2612011459';
+import { layoutRooms } from './overview.js?v=2612011459';
+import { ensurePoly, normalize } from './shapeedit.js?v=2612011459';
 
-export const T = 14; // дебелина на вътрешната стена, см
+export const T = 14;
+const sameFloor = (a, b) => (a.floor || 'f1') === (b.floor || 'f1'); // стаите на друг етаж не са съседи // дебелина на вътрешната стена, см
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
@@ -34,7 +35,7 @@ export function foreignOps(doc, room, lay = layoutRooms(doc.rooms)) {
   const me = lay[room.id]; if (!me) return [];
   const mine = wallsAt(room, me.x, me.y), out = [];
   for (const o of doc.rooms) {
-    if (o.id === room.id) continue;
+    if (o.id === room.id || !sameFloor(o, room)) continue;
     const q = lay[o.id]; if (!q) continue;
     const theirs = wallsAt(o, q.x, q.y);
     for (const [kind, list] of [['door', o.doors || []], ['window', o.windows || []]]) for (const d of list) {
@@ -57,7 +58,15 @@ export function foreignOps(doc, room, lay = layoutRooms(doc.rooms)) {
 
 // Изравняване на целия имот: близките стени на съседни стаи стават обща стена (разстояние T),
 // застъпените се раздалечават, двойните врати/прозорци в обща стена остават една.
-export function fitRooms(doc, tol = 35) {
+export function fitRooms(doc, tol = 35) { // всеки етаж поотделно
+  const by = new Map();
+  for (const r of doc.rooms) { const k = r.floor || 'f1'; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  if (by.size < 2) return fitFloor(doc, tol);
+  const res = { fixed: 0, dup: 0 };
+  for (const rooms of by.values()) { const x = fitFloor({ ...doc, rooms }, tol); res.fixed += x.fixed; res.dup += x.dup; }
+  return res;
+}
+function fitFloor(doc, tol) {
   const lay = layoutRooms(doc.rooms);
   const abs = {};
   for (const r of doc.rooms) { ensurePoly(r); const p = lay[r.id]; abs[r.id] = r.poly.map(([x, y]) => [x + p.x, y + p.y]); }
@@ -127,7 +136,7 @@ export function sharedWall(doc, room, wallKey, lay = layoutRooms(doc.rooms)) {
   const me = lay[room.id], e = wallsAt(room, me.x, me.y).find((w) => w.key === wallKey); if (!e) return [];
   const res = [];
   for (const o of doc.rooms) {
-    if (o.id === room.id) continue; const q = lay[o.id];
+    if (o.id === room.id || !sameFloor(o, room)) continue; const q = lay[o.id];
     for (const f of wallsAt(o, q.x, q.y)) { const fc = facing(e, f); if (fc && Math.abs(fc.gap - T) < 3) res.push({ room: o, wall: f }); }
   }
   return res;
@@ -136,7 +145,7 @@ export function sharedWall(doc, room, wallKey, lay = layoutRooms(doc.rooms)) {
 // всички стени на съседите в координатите на room (за залепване при влачене)
 export function neighbourWalls(doc, room, lay = layoutRooms(doc.rooms)) {
   const me = lay[room.id]; const out = [];
-  for (const o of doc.rooms) { if (o.id === room.id) continue; const q = lay[o.id]; out.push(...wallsAt(o, q.x - me.x, q.y - me.y).map((w) => ({ ...w, room: o }))); }
+  for (const o of doc.rooms) { if (o.id === room.id || !sameFloor(o, room)) continue; const q = lay[o.id]; out.push(...wallsAt(o, q.x - me.x, q.y - me.y).map((w) => ({ ...w, room: o }))); }
   return out;
 }
 export { roomPoly };

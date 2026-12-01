@@ -1,11 +1,11 @@
 // Разбивка на бюджета: по категории или по стаи; клик на група показва отделните позиции.
 import { html, useState } from '../vendor/preact-htm.js';
-import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num } from './model.js?v=2611291320';
-import { Modal, I } from './ui.js?v=2611291320';
-import { printBudget } from './printout.js?v=2611291320';
+import { CATS, catOf, catName, catColor, eff, effQty, itemTotal, money, num, roomLabel, multiFloor, floorsOf, floorOf } from './model.js?v=2612011459';
+import { Modal, I } from './ui.js?v=2612011459';
+import { printBudget } from './printout.js?v=2612011459';
 
 export function budgetRows(doc) {
-  const roomName = (id) => (doc.rooms.find((r) => r.id === id) || {}).name || 'Целия апартамент';
+  const roomName = (id) => roomLabel(doc, doc.rooms.find((r) => r.id === id)) || 'Целия апартамент';
   const rows = doc.items.map((it) => {
     const e = eff(it), q = effQty(it, doc);
     return { id: it.id, roomId: it.roomId || '', cat: catOf(it), name: e.name, room: roomName(it.roomId), sub: q !== 1 ? `${num(q, 1)} ${it.unit} × ${money(Number(e.price) || 0, doc)}` : '', total: itemTotal(it, doc) };
@@ -20,10 +20,13 @@ export function budgetRows(doc) {
 
 export function groupRows(doc, rows, by) {
   const groups = new Map();
+  const fl = (id) => { const r = doc.rooms.find((x) => x.id === id); return r ? floorOf(doc, r) : id; }; // по етажи: стаята → нейния етаж
+  if (by === 'floor' && !multiFloor(doc)) by = 'room';
   if (by === 'cat') for (const c of CATS) groups.set(c.id, { key: c.id, name: c.name, color: c.color, rows: [] });
-  else { for (const r of doc.rooms) groups.set(r.id, { key: r.id, name: r.name, rows: [] }); groups.set('', { key: '', name: 'Целия апартамент', rows: [] }); groups.set('#crew', { key: '#crew', name: 'Майстори (труд)', rows: [] }); }
+  else if (by === 'floor') { for (const f of floorsOf(doc)) groups.set(f.id, { key: f.id, name: f.name, rows: [] }); groups.set('', { key: '', name: 'Целия имот (общи)', rows: [] }); groups.set('#crew', { key: '#crew', name: 'Майстори (труд)', rows: [] }); }
+  else { for (const r of doc.rooms) groups.set(r.id, { key: r.id, name: roomLabel(doc, r), rows: [] }); groups.set('', { key: '', name: 'Целия апартамент', rows: [] }); groups.set('#crew', { key: '#crew', name: 'Майстори (труд)', rows: [] }); }
   for (const r of rows) {
-    const k = by === 'cat' ? r.cat : r.roomId;
+    const k = by === 'cat' ? r.cat : by === 'floor' ? fl(r.roomId) : r.roomId;
     if (!groups.has(k)) groups.set(k, { key: k, name: by === 'cat' ? catName(k) : r.room, color: by === 'cat' ? catColor(k) : null, rows: [] });
     groups.get(k).rows.push(r);
   }
@@ -49,7 +52,7 @@ export function BudgetView({ doc, onEditBudget, onOpenItem, onOpenCrew }) {
         <div><span class="mu">${left < 0 ? 'Над бюджета' : 'Остават'}</span><b class="num" style=${left < 0 ? 'color:var(--bad)' : ''}>${M(Math.abs(left))}</b></div>` : null}
     </div>
     ${total > 0 ? html`<div class="bud-bar">${groups.map((g, k) => html`<i style=${`width:${(g.total / total) * 100}%;background:${g.color || `hsl(${(k * 57 + 150) % 360} 38% 52%)`}`} title=${g.name}></i>`)}</div>` : null}
-    <div class="chips"><button class=${'chip' + (by === 'cat' ? ' on' : '')} onClick=${() => setByS('cat')}>По вид разход</button><button class=${'chip' + (by === 'room' ? ' on' : '')} onClick=${() => setByS('room')}>По стаи</button></div>
+    <div class="chips"><button class=${'chip' + (by === 'cat' ? ' on' : '')} onClick=${() => setByS('cat')}>По вид разход</button><button class=${'chip' + (by === 'room' ? ' on' : '')} onClick=${() => setByS('room')}>По стаи</button>${multiFloor(doc) ? html`<button class=${'chip' + (by === 'floor' ? ' on' : '')} onClick=${() => setByS('floor')}>По етажи</button>` : null}</div>
     ${!groups.length ? html`<div class="mu">Още няма разходи. Добави мебели, материали, труд или други разходи.</div>` : null}
     <div class="bud-list">
       ${groups.map((g, k) => { const on = open === g.key, pct = total ? Math.round((g.total / total) * 100) : 0; const col = g.color || `hsl(${(k * 57 + 150) % 360} 38% 52%)`;
@@ -61,7 +64,7 @@ export function BudgetView({ doc, onEditBudget, onOpenItem, onOpenCrew }) {
           </button>
           <div class="bud-pb"><i style=${`width:${pct}%;background:${col}`}></i></div>
           ${on ? html`<div class="bud-rows">${g.rows.map((r) => html`<button class="bud-r" onClick=${() => (r.crew ? onOpenCrew && onOpenCrew(r.crew) : onOpenItem && onOpenItem(r.id))}>
-              <span class="bud-n">${r.name}<small class="mu">${[by === 'cat' ? r.room : catName(r.cat), r.sub].filter(Boolean).join(' · ')}</small></span>
+              <span class="bud-n">${r.name}<small class="mu">${[by !== 'room' ? r.room : catName(r.cat), r.sub].filter(Boolean).join(' · ')}</small></span>
               <span class="num">${M(r.total)}</span></button>`)}</div>` : null}
         </div>`; })}
     </div>

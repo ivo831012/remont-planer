@@ -6,10 +6,10 @@ import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from '../vendor/jsm/postprocessing/GTAOPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
-import { styleColor, eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType } from './model.js?v=2611291320';
-import { foreignOps } from './fitrooms.js?v=2611291320';
-import { layoutRooms } from './overview.js?v=2611291320';
-import { buildModel, guessKind, imageColor } from './models3d.js?v=2611291320';
+import { styleColor, eff, footprint, roomFinishes, isMounted, roomPoly, roomWalls, wallOf, ceilAt, slopeRun, inPoly, isTerraceWall, TERRACE_RAIL, ptType, floorElev, floorOf } from './model.js?v=2612011459';
+import { foreignOps } from './fitrooms.js?v=2612011459';
+import { layoutRooms } from './overview.js?v=2612011459';
+import { buildModel, guessKind, imageColor } from './models3d.js?v=2612011459';
 
 // качество: „високо“ (меки сенки, засенчване в ъглите) или „бързо“ (за по-слаби телефони)
 export const quality3D = () => { try { const q = localStorage.getItem('rp.3dq'); if (q) return q; } catch (e) { /* */ } return matchMedia('(pointer: coarse)').matches || innerWidth < 760 ? 'lo' : 'hi'; };
@@ -77,14 +77,16 @@ export function mount3D(el, doc, room, opts = {}) {
     group.clear(); labels.clear(); lamps = 0; const my = ++gen; cur = { doc, room };
     if (walk || all) {
       const pos = layoutRooms(doc.rooms);
-      rooms = doc.rooms.map((r) => ({ r, ox: pos[r.id].x, oy: pos[r.id].y }));
-      for (const x of rooms) { const g = new THREE.Group(); g.userData.sub = true; g.position.set(x.ox, 0, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
+      const elev = opts.stack && !walk ? floorElev(doc) : null; // всички етажи един над друг
+      rooms = doc.rooms.map((r) => ({ r, ox: pos[r.id].x, oy: pos[r.id].y, y: elev ? elev[floorOf(doc, r)] || 0 : 0 }));
+      for (const x of rooms) { const g = new THREE.Group(); g.userData.sub = true; g.position.set(x.ox, x.y, x.oy); group.add(g); buildRoom(doc, x.r, g, my, extraOf(doc, x.r)); }
       const xs = rooms.flatMap((x) => [x.ox, x.ox + x.r.w]), zs = rooms.flatMap((x) => [x.oy, x.oy + x.r.d]);
-      aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...doc.rooms.map((r) => Number(r.h) || 260)), sunDir(room));
+      aim(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), Math.max(...rooms.map((x) => x.y + (Number(x.r.h) || 260))), sunDir(room));
       if (all && !walk) {
         const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), R = Math.max(x1 - x0, z1 - z0);
-        controls.target.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-        if (!build.done) { camera.position.set((x0 + x1) / 2 + R * 0.25, R * 1.15, z1 + R * 0.55); build.done = true; }
+        const top = Math.max(...rooms.map((x) => x.y));
+        controls.target.set((x0 + x1) / 2, top / 2, (z0 + z1) / 2);
+        if (!build.done) { camera.position.set((x0 + x1) / 2 + R * (top ? 0.6 : 0.25), R * 1.15 + top * (top ? 0.6 : 1), z1 + R * (top ? 0.9 : 0.55)); build.done = true; }
         controls.update();
         // без имена на стаите: закриваха гледката (стаите се избират от табовете горе)
       }
