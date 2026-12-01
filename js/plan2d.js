@@ -347,9 +347,9 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
   const wallLabels = irr && !edit ? roomWalls(room).map((W, i) => {
     const big = W.len >= fs * 5, at = labelAt(W, fs * (big ? 4.6 : 3.7));
     const m = P(W, at.t, at.s), ang = (Math.atan2(W.a[1], W.a[0]) * 180) / Math.PI, up = ang > 90 || ang <= -90 ? ang + 180 : ang;
-    const f = big ? fs : fs * 0.8, txt = num(W.len / 100, 2) + ' м', rr = f * 0.62, tot = rr * 2 + f * 0.3 + txt.length * f * 0.56, x0 = -tot / 2;
+    const f = big ? fs : fs * 0.8, txt = num(W.len / 100, 2) + ' м', rr = f * 0.7, tot = rr * 2 + f * 0.3 + txt.length * f * 0.56, x0 = -tot / 2;
     return html`<g class="wlen" transform=${`translate(${m[0]} ${m[1]}) rotate(${up})`}><title>${`Стена ${i + 1}: ${Math.round(W.len)} см`}</title>
-      <circle class="wn-c" cx=${x0 + rr} cy="0" r=${rr}/><text class="wn" x=${x0 + rr} y="0" font-size=${f * 0.72}>${i + 1}</text>
+      <circle class="wn-c" cx=${x0 + rr} cy="0" r=${rr}/><text class="wn" x=${x0 + rr} y="0" font-size=${f * 0.8}>${i + 1}</text>
       <text x=${x0 + rr * 2 + f * 0.3 + (tot - rr * 2 - f * 0.3) / 2} y="0" font-size=${f}>${txt}</text></g>`;
   }) : null;
   const selItem = items.find((i) => i.id === selId);
