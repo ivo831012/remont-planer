@@ -98,10 +98,20 @@ export function moveWall(P, i, nrm, s) {
 export function setWallLen(P, i, L) {
   const N = P.length, a = P[i], b = P[(i + 1) % N], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   const u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], dl = L - len;
-  return P.map((p, j) => {
-    const t = (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1];
-    return j === (i + 1) % N || (j !== i && t >= len - 0.5) ? [p[0] + u[0] * dl, p[1] + u[1] * dl] : [...p];
-  });
+  // по всяка ос поотделно: местят се ъглите отвъд края на стената, така скосена стена не изкривява правите
+  const dx = u[0] * dl, dy = u[1] * dl, e = (i + 1) % N;
+  const past = (v, end, d) => (d > 0 ? v >= end - 0.5 : v <= end + 0.5);
+  return P.map((p, j) => j === i ? [...p] : [
+    p[0] + (Math.abs(dx) > 1e-6 && (j === e || past(p[0], b[0], u[0])) ? dx : 0),
+    p[1] + (Math.abs(dy) > 1e-6 && (j === e || past(p[1], b[1], u[1])) ? dy : 0)]);
 }
 
 export const isRect = (P) => P.every((p, i) => { const q = P[(i + 1) % P.length]; return Math.abs(p[0] - q[0]) < 1 || Math.abs(p[1] - q[1]) < 1; });
+
+// име на стената по това накъде гледа навън: горна, дясна, долна, лява или скосена
+const SIDES = [['горна', 0, -1], ['дясна', 1, 0], ['долна', 0, 1], ['лява', -1, 0]];
+export function wallSide(W) {
+  const o = [-W.n[0], -W.n[1]], s = SIDES.find(([, x, y]) => o[0] * x + o[1] * y > 0.97);
+  if (s) return s[0];
+  return 'скосена ' + (o[1] < 0 ? 'горе' : 'долу') + (o[0] > 0 ? ' вдясно' : ' вляво');
+}

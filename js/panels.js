@@ -15,6 +15,7 @@ import { Stages, StageSelect } from './stages.js?v=2611291320';
 import { calcText } from './matcalc.js?v=2611291320';
 import { ShopSearch } from './shopsearch.js?v=2611291320';
 import { printShopping, printForCrew } from './printout.js?v=2611291320';
+import { setWallLen, wallSide } from './shapeedit.js?v=2611291320';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 // Десният панел: детайлите на избраното (стая, позиция, врата/прозорец)
@@ -243,7 +244,7 @@ function StyleBox({ doc, room, mut, canEdit, bare }) {
   </div>`;
 }
 
-function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit, pid }) {
+function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, setSelId, hp, m, setModal, onShapeEdit, onShape, pid }) {
   if (!room) return html`<div class="empty">Няма избрана стая.</div>`;
   const dis = !canEdit;
   const add = (kind, open) => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r[kind] = r[kind] || []; const L = longestWalls(r); r[kind].push(kind === 'doors' ? { id: uid(), wall: r.poly ? L[0].key : 's', off: 20, width: open ? 100 : 90, hinge: 'l', ...(open ? { open: true, h: 210 } : {}) } : { id: uid(), wall: r.poly ? (L[1] || L[0]).key : 'n', off: 40, width: 120 }); });
@@ -270,6 +271,9 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
     <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd>${room.slope ? html`<dt>Площ с височина над 1,5 м</dt><dd>${num(usableArea(room), 2)} м²</dd><dt>Скосен таван (покрив)</dt><dd>${num(slopeArea(room), 1)} м²</dd>` : null}<dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
       <dt>Позиции</dt><dd>${items.length}${!hp ? ' · ' + m(items.reduce((s, i) => s + itemTotal(i, doc), 0)) : ''}</dd></dl>
+    ${room.poly && room.poly.length >= 3 ? html`<div class="box"><div class="box-h">Стени<span class="mu" style="font-weight:600;font-size:12.5px">номерата са като на плана</span></div>
+      <div class="walls-l">${roomWalls(room).map((W, i) => html`<label class="fld"><span><b>${i + 1}</b>${wallSide(W)}</span><${NumIn} value=${Math.round(W.len)} disabled=${dis || !onShape} min=${20} suf="см" onChange=${(v) => onShape((r) => { r.poly = setWallLen(r.poly, i, v); })}/></label>`)}</div>
+      ${canEdit && onShape ? html`<span class="mu" style="font-size:12px">Промяната на стена разпъва или свива стаята от нейния край нататък.</span>` : null}</div>` : null}
     ${room.poly ? html`<div class="row"><span class="mu" style="font-size:12.5px;flex:1">Стаята е с ${room.poly.length} стени (нестандартна форма). Ширината и дължината я разпъват пропорционално.</span>
       ${canEdit ? html`<button class="btn sm" onClick=${() => mut((d) => { const r = d.rooms.find((x) => x.id === room.id); delete r.poly; for (const o of [...(r.doors || []), ...(r.windows || [])]) if (/^p/.test(o.wall)) { o.wall = 's'; o.off = Math.min(o.off, r.w - o.width); } })}>Направи правоъгълна</button>` : null}</div>` : null}
     <//>

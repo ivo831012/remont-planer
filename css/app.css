@@ -175,6 +175,8 @@ textarea.in{height:auto;min-height:70px;padding:9px 11px;resize:vertical}
 .plan .door-leaf{stroke:var(--wall);stroke-width:4}
 .plan .dimline{stroke:var(--mu);stroke-width:1.5}
 .plan .dimtxt{fill:var(--mu);font-weight:600;text-anchor:middle;dominant-baseline:central}
+.plan .wlen text{fill:var(--fg);font-weight:700;text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}.plan .wlen .wn{fill:var(--bg);stroke:none;font-weight:800}.plan .wlen .wn-c{fill:var(--mu)}
+.walls-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.walls-l .fld>span b{color:var(--mu);font-weight:700;margin-right:4px}
 .plan .fur rect.b{fill:var(--item);stroke:var(--item-ln);stroke-width:2.5;rx:10}
 .plan .fur{cursor:grab}
 .plan .fur.drag{cursor:grabbing}

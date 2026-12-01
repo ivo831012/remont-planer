@@ -287,7 +287,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
   </section>`;
 
   const SP = { doc, room, selId, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, addRoom, setModal,
-    onShapeEdit: () => { setSec('plan'); setMode('2d'); setSelId(null); setShapeEdit(true); setSheet(false); } };
+    onShapeEdit: () => { setSec('plan'); setMode('2d'); setSelId(null); setShapeEdit(true); setSheet(false); }, onShape: shapeMut };
   const itemSel = selId && doc.items.some((i) => i.id === selId);
   const Side = html`<${SidePanel} ...${SP} onClose=${() => { setSheet(false); if (sec === 'costs') setSelId(null); }} back=${sec === 'costs' && itemSel && !narrow ? () => setSelId(null) : null}/>`;
   const openItem = (id) => { const it = doc.items.find((i) => i.id === id); if (!it) return; if (it.roomId) setRoomId(it.roomId); select(it.id); };

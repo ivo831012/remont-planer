@@ -332,7 +332,26 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
     </g>`;
   });
 
-  const dimY = -T - 42, dimX = -T - 42;
+  // нестандартна стая: дължината на всяка стена отвън до нея, а общите размери малко по-навън
+  const irr = !!(room.poly && room.poly.length >= 3);
+  const dimY = irr ? -T - fs * 2.6 - 16 : -T - 42, dimX = dimY;
+  const opsOn = (W) => [...(room.doors || []), ...(room.windows || []), ...fops].filter((o) => { const X = wallOf(room, o.wall); return X && X.key === W.key; });
+  // надписът отива на най-близкото до средата място на стената, където няма врата или прозорец (там е техният надпис)
+  const labelAt = (W, need) => {
+    const busy = opsOn(W).map((o) => [o.off - need / 2 - 4, o.off + o.width + need / 2 + 4]).sort((a, b) => a[0] - b[0]);
+    let best = null, t0 = Math.min(need / 2, W.len / 2);
+    const free = []; for (const [a, b] of busy) { if (a > t0) free.push([t0, a]); t0 = Math.max(t0, b); } free.push([t0, W.len - Math.min(need / 2, W.len / 2)]);
+    for (const [a, b] of free) if (b >= a) { const t = Math.max(a, Math.min(b, W.len / 2)); if (!best || Math.abs(t - W.len / 2) < Math.abs(best - W.len / 2)) best = t; }
+    return best == null ? { t: W.len / 2, s: -T - 14 - fs * 1.6 } : { t: best, s: -T - fs * 0.95 };
+  };
+  const wallLabels = irr && !edit ? roomWalls(room).map((W, i) => {
+    const big = W.len >= fs * 5, at = labelAt(W, fs * (big ? 4.6 : 3.7));
+    const m = P(W, at.t, at.s), ang = (Math.atan2(W.a[1], W.a[0]) * 180) / Math.PI, up = ang > 90 || ang <= -90 ? ang + 180 : ang;
+    const f = big ? fs : fs * 0.8, txt = num(W.len / 100, 2) + ' м', rr = f * 0.62, tot = rr * 2 + f * 0.3 + txt.length * f * 0.56, x0 = -tot / 2;
+    return html`<g class="wlen" transform=${`translate(${m[0]} ${m[1]}) rotate(${up})`}><title>${`Стена ${i + 1}: ${Math.round(W.len)} см`}</title>
+      <circle class="wn-c" cx=${x0 + rr} cy="0" r=${rr}/><text class="wn" x=${x0 + rr} y="0" font-size=${f * 0.72}>${i + 1}</text>
+      <text x=${x0 + rr * 2 + f * 0.3 + (tot - rr * 2 - f * 0.3) / 2} y="0" font-size=${f}>${txt}</text></g>`;
+  }) : null;
   const selItem = items.find((i) => i.id === selId);
   const selPt = pmode && psel ? (room.points || []).find((q) => q.id === psel) : null;
   return html`<svg class=${'plan' + (edit ? ' editing' : '') + (pmode ? ' ptmode' : '')} ref=${svgRef} viewBox=${`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}
@@ -372,6 +391,7 @@ export function Plan2D({ doc, room, selId, onSelect, onPatchItem, onPatchOpening
       const q = drag && drag.id === q0.id && drag.px != null ? { ...q0, x: drag.px, y: drag.py } : q0, t = ptType(q.type), r0 = fs * 1.05;
       return html`<g class=${'pt ' + t.g + (psel === q.id && pmode ? ' sel' : '')} transform=${`translate(${q.x},${q.y})`} onPointerDown=${(e) => onDownPt(e, q0)}><title>${t.name}${t.h || q.h ? `, ${q.h} см от пода` : ''}</title>
         <circle r=${r0} vector-effect="non-scaling-stroke"/><text font-size=${fs * (t.sym.length > 1 ? 0.62 : 0.85)}>${t.sym}</text></g>`; })}</g>` : null}
+    ${wallLabels ? html`<g class="wlens" pointer-events="none">${wallLabels}</g>` : null}
     <g style=${edit ? 'display:none' : ''}>
       <line class="dimline" x1="0" y1=${dimY} x2=${room.w} y2=${dimY} vector-effect="non-scaling-stroke"/>
       <line class="dimline" x1="0" y1=${dimY - 8} x2="0" y2=${dimY + 8} vector-effect="non-scaling-stroke"/>
