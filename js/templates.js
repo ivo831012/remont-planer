@@ -1,5 +1,5 @@
 // Шаблони за нов проект: типични жилища с ориентировъчни материали, труд, мебели и етапи.
-import { newRoom, newItem, newProject, uid, todayStr, STAGE_TPL } from './model.js?v=2612011459';
+import { newRoom, newItem, newProject, uid, todayStr, STAGE_TPL } from './model.js?v=2612011542';
 
 const NOTE = 'ориентировъчна цена от шаблона';
 // типове стаи: какво има за ремонт и обзавеждане

@@ -666,3 +666,19 @@ a.btn{text-decoration:none;color:var(--fg)}a.btn.pri{color:var(--onac)}
   .stage-sub:has(.floors) .mu{display:none}
 }
 @media (max-width:860px){.flb.all span{display:none}.flb.all{padding:0 8px}}
+
+/* Списък със сигнали */
+.kpi-all{font-weight:600;text-decoration:underline;text-underline-offset:2px;opacity:.85}
+.alert-t{flex:1;min-width:0}
+.alert-more{flex:none;font-size:12px;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,currentColor 14%,transparent);white-space:nowrap}
+.sig-list{display:grid;gap:14px;max-height:min(62vh,560px);overflow:auto;margin:0 -4px;padding:0 4px}
+.sig-g{display:grid;gap:6px}
+.sig-gh{display:flex;justify-content:space-between;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mu)}
+.sig-r{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--ln);border-radius:12px;background:var(--sf);color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sig-r:hover{border-color:var(--ac);background:var(--ac-bg)}
+.sig-r.bad{border-left:3px solid var(--bad)}.sig-r.wa{border-left:3px solid var(--wa)}.sig-r.ok{border-left:3px solid var(--ok)}
+.sig-t{flex:1;min-width:0;display:grid;gap:2px;font-size:14px;font-weight:600;line-height:1.35}
+.sig-t small{font-size:12px;font-weight:500}
+.sig-go{color:var(--mu);flex:none}.sig-go svg{width:16px;height:16px}
+.sig-empty{display:flex;gap:12px;align-items:center;color:var(--mu);font-size:14px}
+.tl.g{background:var(--ok-bg);color:var(--ok)}

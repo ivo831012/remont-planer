@@ -1,22 +1,23 @@
 // Работното поле на един проект: горна лента, показатели, списък, скица, десен панел.
 import { html, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2612011459';
-import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, floorsOf, floorOf, floorRooms, multiFloor, floorName, addFloor, roomLabel, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2612011459';
-import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2612011459';
-import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2612011459';
-import { CalcModal } from './matcalc.js?v=2612011459';
-import { AddRoomModal } from './addroom.js?v=2612011459';
-import { fitRooms } from './fitrooms.js?v=2612011459';
-import { layoutRooms } from './overview.js?v=2612011459';
-import { Plan2D } from './plan2d.js?v=2612011459';
-import { ImportModal } from './importplan.js?v=2612011459';
-import { KitchenModal } from './kitchen.js?v=2612011459';
-import { Overview } from './overview.js?v=2612011459';
-import { BudgetModal } from './budget.js?v=2612011459';
-import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2612011459';
-import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2612011459';
-import { ReceiptModal } from './receipt.js?v=2612011459';
-import { go, toggleTheme, roleName, PALETTES, getPalette, setPalette } from './app.js?v=2612011459';
+import * as B from './backend.js?v=2612011542';
+import { CATS, catOf, catColor, catName, statusOf, eff, effQty, itemTotal, computeAll, roomStats, roomArea, roomFinishes, floorsOf, floorOf, floorRooms, multiFloor, floorName, addFloor, roomLabel, longestWalls, money, num, fDate, fDateLong, daysFromNow, newItem, newRoom, uid, VFIELDS, todayStr, itemEta, setRot, rotFacing, footprint, roomWalls } from './model.js?v=2612011542';
+import { I, toast, Modal, NumIn, TextIn, Donut } from './ui.js?v=2612011542';
+import { ensurePoly, normalize as normShape } from './shapeedit.js?v=2612011542';
+import { CalcModal } from './matcalc.js?v=2612011542';
+import { AddRoomModal } from './addroom.js?v=2612011542';
+import { fitRooms } from './fitrooms.js?v=2612011542';
+import { layoutRooms } from './overview.js?v=2612011542';
+import { Plan2D } from './plan2d.js?v=2612011542';
+import { ImportModal } from './importplan.js?v=2612011542';
+import { KitchenModal } from './kitchen.js?v=2612011542';
+import { Overview } from './overview.js?v=2612011542';
+import { BudgetModal } from './budget.js?v=2612011542';
+import { SidePanel, AddItemModal, ShareModal, SettingsModal, addPhotos } from './panels.js?v=2612011542';
+import { CostsPane, RenoPage, DocsPage, AddMenu } from './sections.js?v=2612011542';
+import { ReceiptModal } from './receipt.js?v=2612011542';
+import { SignalsModal } from './signals.js?v=2612011542';
+import { go, toggleTheme, roleName, PALETTES, getPalette, setPalette } from './app.js?v=2612011542';
 
 export function Workspace({ pid, user, pub }) { // pub: код от линк само за разглеждане (без акаунт)
   const [doc, setDoc0] = useState(null);
@@ -246,7 +247,13 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
   const listTotal = groups.reduce((s, g) => s + g.items.reduce((a, i) => a + itemTotal(i, doc), 0), 0);
   const over = doc.budget && calc.total > doc.budget;
   const firstSignal = roomSignals.find((s) => s.kind === 'bad') || roomSignals[0];
-  const anyBad = calc.signals[0];
+  const anyBad = calc.signals.find((s) => s.kind === 'bad') || calc.signals.find((s) => s.kind === 'wa') || calc.signals[0];
+  const openSignal = (s) => { // от списъка със сигнали: към предмета или към бюджета
+    setModal(null);
+    const it = s.item && doc.items.find((i) => i.id === s.item);
+    if (it) { setSec('plan'); if (it.roomId) setRoomId(it.roomId); if (mode === 'all') setMode('2d'); select(it.id); }
+    else if (s.kind === 'bad') setModal('budget');
+  };
 
   const List = html`<aside class="list">
     <div class="list-h">
@@ -304,7 +311,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
       ${room && mode === '2d' && !shapeEdit && !doc.items.some((i) => i.roomId === room.id && i.placed) ? html`<div class="hint">Добави мебел с „Добави“ и я влачи по плана. Натисни празно място за размерите на стаята.</div>` : null}
       ${narrow && mode !== 'all' && room ? html`<button class="btn sm roomb" onClick=${() => { setSelId('room'); setSheet(true); }}>${I.plan()} ${room.name}</button>` : null}
     </div>
-    ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => firstSignal.item && select(firstSignal.item)}>${I.info()} ${firstSignal.text}${roomSignals.length > 1 ? ` (и още ${roomSignals.length - 1})` : ''}</div>` : null}
+    ${firstSignal ? html`<div class=${'alert ' + firstSignal.kind} onClick=${() => (roomSignals.length > 1 ? setModal('signals') : firstSignal.item && select(firstSignal.item))}>${I.info()} <span class="alert-t">${firstSignal.text}</span>${roomSignals.length > 1 ? html`<span class="alert-more">и още ${roomSignals.length - 1}</span>` : ''}</div>` : null}
   </section>`;
 
   const SP = { doc, room, selId, mut, patchItem, patchRoom, patchOpening, rotate, removeItem, select, setSelId, canEdit, canComment, hp, m, calc, comments, setComments, pid, user, setRoomId, addRoom, setModal,
@@ -372,9 +379,9 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
           <span class="kpi-v">${calc.ready ? fDateLong(calc.ready) : 'всичко е тук'}</span>
           <span class="kpi-s">${calc.readyItem ? `чака се ${eff(calc.readyItem).name} (${Math.max(0, readyIn)} дни)` : 'няма чакащи доставки'}</span></div>
       </button>
-      <button class="kpi dark" onClick=${() => anyBad && anyBad.item && (() => { const it = doc.items.find((i) => i.id === anyBad.item); if (it) { setSec('plan'); setRoomId(it.roomId); if (mode === 'all') setMode('2d'); select(it.id); } })()}>
+      <button class="kpi dark" onClick=${() => setModal('signals')} title="Всички сигнали">
         <span class="tl lg kpi-ic">${I.bell()}</span>
-        <div class="kpi-b"><span class="kpi-l">Сигнали</span>
+        <div class="kpi-b"><span class="kpi-l">Сигнали${calc.signals.length > 1 ? html` <span class="kpi-all">виж всички</span>` : ''}</span>
           <span class="kpi-v">${calc.signals.length || 'няма'}</span>
           <span class="kpi-s">${anyBad ? anyBad.text : 'всичко изглежда наред'}</span></div>
       </button>
@@ -397,6 +404,7 @@ export function Workspace({ pid, user, pub }) { // pub: код от линк с�
     ${modal === 'kitchen' && room ? html`<${KitchenModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onApply=${(arr) => { mut((d) => { d.items = d.items.filter((i) => !(i.roomId === room.id && i.group === 'kitchen')); arr.forEach((p) => d.items.push(newItem(p))); }); setModal(null); setMode('2d'); setSelId(null); toast(`Наредих кухнята: ${arr.length} позиции. Всяка може да се мести и сменя.`, 4500); }}/>` : null}
     ${modal === 'budget' ? html`<${BudgetModal} doc=${doc} onClose=${() => setModal(null)} onEditBudget=${canEdit ? () => setModal('settings') : null}
       onOpenItem=${(id) => { setModal(null); openItem(id); }} onOpenCrew=${() => { setModal(null); setSec('reno'); }}/>` : null}
+    ${modal === 'signals' ? html`<${SignalsModal} doc=${doc} signals=${calc.signals} onClose=${() => setModal(null)} onOpen=${openSignal}/>` : null}
     ${modal === 'calc' ? html`<${CalcModal} doc=${doc} room=${room} onClose=${() => setModal(null)} onAdd=${(arr, more) => { addItems(arr); toast(`Добавих „${arr[0].name}“ в разходите.`); if (!more) setModal(null); }}/>` : null}
     ${modal === 'addroom' ? html`<${AddRoomModal} doc=${fdoc} room=${room} floor=${multi && floor ? floor.name : ''} onClose=${() => setModal(null)} onAdd=${addRoomAt} onImport=${() => setModal('import')}/>` : null}
     ${modal === 'import' ? html`<${ImportModal} onClose=${() => setModal(null)} onAdd=${addRoomsFromImport}/>` : null}
@@ -420,7 +428,7 @@ function View3D({ doc, room, all, stack, onPick }) {
   const [err, setErr] = useState('');
   useEffect(() => {
     let dead = false;
-    import('./view3d.js?v=2612011459').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, stack, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
+    import('./view3d.js?v=2612011542').then(({ mount3D }) => { if (dead || !ref.current) return; try { inst.current = mount3D(ref.current, doc, room, { all, stack, onPick: (id) => pickRef.current && pickRef.current(id) }); lastRoom.current = room.id; } catch (e) { console.error(e); setErr('3D изгледът не тръгна: ' + (e && e.message || e)); } }).catch((e) => { console.error(e); setErr('3D изгледът не се зареди (' + (e && e.message || e) + '). Презареди страницата с Ctrl+F5.'); });
     return () => { dead = true; inst.current && inst.current.dispose(); inst.current = null; };
   }, []);
   const [walk, setWalk] = useState(false);
