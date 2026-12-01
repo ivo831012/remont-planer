@@ -1,13 +1,13 @@
 // Нова стая след като вече има стаи: размери и до коя стая да застане (в общия план).
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn } from './ui.js?v=2611291320';
-import { newRoom } from './model.js?v=2611291320';
-import { layoutRooms } from './overview.js?v=2611291320';
+import { Modal, NumIn } from './ui.js?v=2612011451';
+import { newRoom } from './model.js?v=2612011451';
+import { layoutRooms } from './overview.js?v=2612011451';
 
 const T = 14;
 const SIDES = [['e', 'вдясно'], ['w', 'вляво'], ['n', 'отгоре'], ['s', 'отдолу']];
 
-export function AddRoomModal({ doc, room, onClose, onAdd, onImport }) {
+export function AddRoomModal({ doc, room, floor, onClose, onAdd, onImport }) {
   const [o, setO] = useState({ name: `Стая ${doc.rooms.length + 1}`, w: 350, d: 300, h: room ? room.h || 260 : 260, next: room ? room.id : '', side: 'e' });
   const S = (p) => setO((x) => ({ ...x, ...p }));
   const go = () => {
@@ -28,7 +28,7 @@ export function AddRoomModal({ doc, room, onClose, onAdd, onImport }) {
       if (o.side === 'w' && o.next) x = p.x - T - r.w; else if (o.side === 'n' && o.next) y = p.y - T - r.d; else if (o.side === 's' && o.next) y = p.y + h.d + T; else x = p.x + h.w + T; }
     onAdd(r, lay, Math.round(x), Math.round(y));
   };
-  return html`<${Modal} title="Нова стая" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави стаята</button>`}>
+  return html`<${Modal} title=${floor ? 'Нова стая · ' + floor : 'Нова стая'} onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Отказ</button><button class="btn pri" onClick=${go}>Добави стаята</button>`}>
     <label class="fld"><span>Име</span><input class="in" value=${o.name} onInput=${(e) => S({ name: e.target.value })}/></label>
     <div class="grid3">
       <label class="fld"><span>Ширина</span><${NumIn} value=${o.w} min=${50} suf="см" onChange=${(v) => S({ w: v })}/></label>

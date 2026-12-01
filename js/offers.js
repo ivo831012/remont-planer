@@ -1,8 +1,8 @@
 // Оферти от майстори по линк: заявка (само текст, без достъп до проекта), публична форма и сравнение.
 import { html, useState, useEffect } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291320';
-import { roomArea, wallArea, num, money, uid, addDays, pointCount } from './model.js?v=2611291320';
-import { I, Modal, toast, TextIn, NumIn } from './ui.js?v=2611291320';
+import * as B from './backend.js?v=2612011451';
+import { roomArea, wallArea, num, money, uid, addDays, pointCount } from './model.js?v=2612011451';
+import { I, Modal, toast, TextIn, NumIn } from './ui.js?v=2612011451';
 
 const linkOf = (tok) => location.origin + location.pathname + '#/offer/' + tok;
 const share = async (tok, title) => {

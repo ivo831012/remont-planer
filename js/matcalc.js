@@ -1,7 +1,7 @@
 // Калкулатор на материали: колко пакета/кофи/торби трябват за стаята, с фира, и добавяне като разход.
 import { html, useState } from '../vendor/preact-htm.js';
-import { Modal, NumIn } from './ui.js?v=2611291320';
-import { MATS, SURFS, calcNeed, surfBase, money, num } from './model.js?v=2611291320';
+import { Modal, NumIn } from './ui.js?v=2612011451';
+import { MATS, SURFS, calcNeed, surfBase, money, num, roomLabel } from './model.js?v=2612011451';
 
 const fmt = (v) => num(Math.round(v * 10) / 10, 1);
 const AMT = { area: 'м²', paint: 'л', mix: 'кг', len: 'м' };
@@ -34,7 +34,7 @@ export function CalcModal({ doc, room, onClose, onAdd }) {
   return html`<${Modal} title="Калкулатор на материали" onClose=${onClose} footer=${html`<button class="btn" onClick=${onClose}>Затвори</button>
       <button class="btn" disabled=${!r} onClick=${() => onAdd([item()], true)}>Добави и още</button>
       <button class="btn pri" disabled=${!r} onClick=${() => onAdd([item()], false)}>Добави в разходите</button>`}>
-    <label class="fld"><span>Стая</span><select class="in" value=${rid} onChange=${(e) => setRid(e.target.value)}>${doc.rooms.map((x) => html`<option value=${x.id}>${x.name}</option>`)}</select></label>
+    <label class="fld"><span>Стая</span><select class="in" value=${rid} onChange=${(e) => setRid(e.target.value)}>${doc.rooms.map((x) => html`<option value=${x.id}>${roomLabel(doc, x)}</option>`)}</select></label>
     <div class="chips">${MATS.map((x) => html`<button class=${'chip' + (type === x.id ? ' on' : '')} onClick=${() => pick(x.id)}>${x.name}</button>`)}</div>
     <div class="grid3">
       <label class="fld"><span>Повърхност</span><select class="in" value=${c.surf} onChange=${(e) => S({ surf: e.target.value })}>${Object.entries(SURFS).filter(([k]) => (c.kind === 'len') === (k === 'perim')).map(([k, n]) => html`<option value=${k}>${n}</option>`)}</select></label>

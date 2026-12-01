@@ -1,7 +1,7 @@
 // Отпечатване (или запис като PDF): списък за пазаруване и разгънат бюджет.
-import { eff, effQty, itemTotal, money, num, statusOf } from './model.js?v=2611291320';
-import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName, PTS, ptType } from './model.js?v=2611291320';
-import { budgetRows, groupRows } from './budget.js?v=2611291320';
+import { eff, effQty, itemTotal, money, num, statusOf, roomLabel, multiFloor, floorName, floorOf } from './model.js?v=2612011451';
+import { roomPoly, roomWalls, wallOf, wallName, roomArea, wallArea, perimeter, itemCorners, roomFinishes, glazingArea, isTerraceWall, scheduleStages, stageOf, catName, PTS, ptType } from './model.js?v=2612011451';
+import { budgetRows, groupRows } from './budget.js?v=2612011451';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -22,9 +22,9 @@ export function printHtml(title, body) {
 export function printShopping(doc, by = 'all', hp = false) {
   const M = (v) => esc(money(v, doc));
   const list = doc.items.filter((i) => i.status !== 'delivered');
-  const roomName = (id) => (doc.rooms.find((r) => r.id === id) || {}).name || 'Целия апартамент';
+  const roomName = (id) => roomLabel(doc, doc.rooms.find((r) => r.id === id)) || 'Целия апартамент';
   const groups = new Map();
-  if (by === 'room') for (const r of doc.rooms) groups.set(r.id, { name: r.name, rows: [] });
+  if (by === 'room') for (const r of doc.rooms) groups.set(r.id, { name: roomLabel(doc, r), rows: [] });
   for (const it of list) {
     const k = by === 'room' ? (it.roomId && doc.rooms.some((r) => r.id === it.roomId) ? it.roomId : '') : (eff(it).store || 'Без магазин');
     if (!groups.has(k)) groups.set(k, { name: by === 'room' ? roomName(k) : k, rows: [] });
@@ -55,11 +55,11 @@ export function printBudget(doc, by = 'cat') {
   const byId = Object.fromEntries(doc.items.map((i) => [i.id, i]));
   const rows = groups.map((g) => `<tr class="grp"><td colspan="4">${esc(g.name)} <small>· ${g.rows.length} ${g.rows.length === 1 ? 'позиция' : 'позиции'} · ${total ? Math.round((g.total / total) * 100) : 0}%</small></td><td class="r">${M(g.total)}</td></tr>` +
     g.rows.map((r) => { const it = byId[r.id], e = it && eff(it), q = it ? effQty(it, doc) : null;
-      return `<tr><td>${esc(r.name)}${it ? ` <small>${esc(statusOf(it.status).name.toLowerCase())}</small>` : ` <small>${esc(r.sub)}</small>`}</td><td>${esc(by === 'cat' ? r.room : (it ? (e.store || '') : ''))}</td>
+      return `<tr><td>${esc(r.name)}${it ? ` <small>${esc(statusOf(it.status).name.toLowerCase())}</small>` : ` <small>${esc(r.sub)}</small>`}</td><td>${esc(by !== 'room' ? r.room : (it ? (e.store || '') : ''))}</td>
         <td class="r">${it ? `${esc(num(q, 1))} ${esc(it.unit)}` : ''}</td><td class="r">${it ? M(Number(e.price) || 0) : ''}</td><td class="r">${M(r.total)}</td></tr>`; }).join('')).join('');
   const body = `<h1 style="margin:0 0 4px">Бюджет</h1>
-    <p style="margin:0 0 10px;color:#555">${esc(doc.name)} · ${by === 'cat' ? 'по вид разход' : 'по помещения'} · общо ${M(total)}${doc.budget ? ` от бюджет ${M(doc.budget)} · ${left < 0 ? 'над бюджета с' : 'остават'} ${M(Math.abs(left))}` : ''}</p>
-    <table><thead><tr><th>Позиция</th><th>${by === 'cat' ? 'Помещение' : 'Магазин'}</th><th class="r">Количество</th><th class="r">Ед. цена</th><th class="r">Сума</th></tr></thead>
+    <p style="margin:0 0 10px;color:#555">${esc(doc.name)} · ${by === 'cat' ? 'по вид разход' : by === 'floor' && multiFloor(doc) ? 'по етажи' : 'по помещения'} · общо ${M(total)}${doc.budget ? ` от бюджет ${M(doc.budget)} · ${left < 0 ? 'над бюджета с' : 'остават'} ${M(Math.abs(left))}` : ''}</p>
+    <table><thead><tr><th>Позиция</th><th>${by !== 'room' ? 'Помещение' : 'Магазин'}</th><th class="r">Количество</th><th class="r">Ед. цена</th><th class="r">Сума</th></tr></thead>
     <tbody>${rows}<tr class="sum"><td colspan="4">Общо</td><td class="r">${M(total)}</td></tr>
     ${doc.budget ? `<tr><td colspan="4">Бюджет</td><td class="r">${M(doc.budget)}</td></tr><tr><td colspan="4">${left < 0 ? 'Над бюджета' : 'Остават'}</td><td class="r">${M(Math.abs(left))}</td></tr>` : ''}</tbody></table>`;
   printHtml('Бюджет · ' + (doc.name || ''), body);
@@ -110,7 +110,7 @@ export function printForCrew(doc, rooms, { prices = false } = {}) {
     const rows = its.map((it) => { const e = eff(it), q = effQty(it, doc), st = stageOf(doc, it), x = st && sched.find((y) => y.s === st);
       return `<tr><td>${esc(e.name)}${it.note ? ` <small>${esc(it.note)}</small>` : ''}</td><td>${esc(catName(it.cat))}</td><td class="r">${esc(num(q, 1))} ${esc(it.unit)}</td><td>${it.placed && e.w && it.cat !== 'material' ? `${Math.round(e.w)}×${Math.round(e.d)}×${Math.round(e.h)}` : ''}</td>${sched.length ? `<td>${x ? esc(st.name) : ''}</td>` : ''}${prices ? `<td class="r">${M(itemTotal(it, doc))}</td>` : ''}</tr>`; }).join('');
     return `<section style="break-after:page;page-break-after:always">
-      <h1 style="margin:0 0 2px">${esc(r.name)}</h1>
+      <h1 style="margin:0 0 2px">${esc(r.name)}${multiFloor(doc) ? ` <small style="font-size:60%;color:#666">· ${esc(floorName(doc, floorOf(doc, r)))}</small>` : ''}</h1>
       <p style="margin:0 0 4px;color:#444">${esc(doc.name)} · ${num(r.w / 100, 2)} × ${num(r.d / 100, 2)} м, височина ${num(H / 100, 2)} м · под ${num(roomArea(r), 2)} м² · стени ${num(wallArea(r), 1)} м² · периметър ${num(perimeter(r), 1)} м${r.terrace ? ` · ${r.terrace.glazed ? `остъклена тераса (${num(glazingArea(r), 1)} м² стъкло)` : 'отворена тераса'}` : ''}</p>
       ${fin.floor || fin.walls ? `<p style="margin:0;color:#444">${fin.floor ? `Под: <b>${esc(fin.floor.name)}</b>. ` : ''}${fin.walls ? `Стени: <b>${esc(fin.walls.name)}</b>.` : ''}</p>` : ''}
       ${planSvg(doc, r)}

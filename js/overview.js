@@ -1,13 +1,20 @@
 // Общ план на целия имот: всички стаи наредени както са в реалността.
 // Цъкане на стая отваря нейната скица; влачене мести стаята (позицията се пази в room.planX/planY, см).
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2611291320';
-import { I } from './ui.js?v=2611291320';
+import { footprint, num, roomArea, roomPoly, wallOf, itemCorners } from './model.js?v=2612011451';
+import { I } from './ui.js?v=2612011451';
 
 const T = 14, GAP = 60, SNAP = 22;
 
 // Стаите без позиция (ръчно добавени) се нареждат на редове под/до вече позиционираните.
+// Всеки етаж (room.floor) е отделен план със свои координати.
 export function layoutRooms(rooms) {
+  const by = new Map();
+  for (const r of rooms) { const k = r.floor || 'f1'; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  if (by.size > 1) return Object.assign({}, ...[...by.values()].map(layoutFloor));
+  return layoutFloor(rooms);
+}
+function layoutFloor(rooms) {
   const pos = {};
   const placed = rooms.filter((r) => Number.isFinite(r.planX) && Number.isFinite(r.planY));
   let maxX = 0, maxY = 0;

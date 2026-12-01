@@ -1,20 +1,20 @@
 // Десният панел (детайли, график, пазаруване, майстори, още) и модалните прозорци.
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm.js';
-import * as B from './backend.js?v=2611291320';
-import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2611291320';
-import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2611291320';
-import { parseDims, parsePrice } from './model.js?v=2611291320';
-import { bookmarkletHref } from './bookmarklet.js?v=2611291320';
-import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2611291320';
-import { roleName } from './app.js?v=2611291320';
-import { sharedWall } from './fitrooms.js?v=2611291320';
-import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount } from './model.js?v=2611291320';
-import { Receipts } from './receipt.js?v=2611291320';
-import { Offers } from './offers.js?v=2611291320';
-import { Stages, StageSelect } from './stages.js?v=2611291320';
-import { calcText } from './matcalc.js?v=2611291320';
-import { ShopSearch } from './shopsearch.js?v=2611291320';
-import { printShopping, printForCrew } from './printout.js?v=2611291320';
+import * as B from './backend.js?v=2612011451';
+import { CATS, STATUSES, UNITS, PRESETS, catName, catColor, statusOf, eff, effQty, itemTotal, itemEta, roomArea, wallArea, money, num, fDate, fDateLong, daysFromNow, uid, todayStr, addDays, VFIELDS, STYLES, styleOf } from './model.js?v=2612011451';
+import { I, toast, Modal, NumIn, TextIn } from './ui.js?v=2612011451';
+import { parseDims, parsePrice } from './model.js?v=2612011451';
+import { bookmarkletHref } from './bookmarklet.js?v=2612011451';
+import { KINDS, guessKind, finishOf, roomWalls, wallOf, wallName, longestWalls, slopeRun, usableArea, slopeArea } from './model.js?v=2612011451';
+import { roleName } from './app.js?v=2612011451';
+import { sharedWall } from './fitrooms.js?v=2612011451';
+import { TERRACE_RAIL, glazingArea, railLength, newItem, PTS, pointCount, floorsOf, floorOf, multiFloor, addFloor, roomLabel } from './model.js?v=2612011451';
+import { Receipts } from './receipt.js?v=2612011451';
+import { Offers } from './offers.js?v=2612011451';
+import { Stages, StageSelect } from './stages.js?v=2612011451';
+import { calcText } from './matcalc.js?v=2612011451';
+import { ShopSearch } from './shopsearch.js?v=2612011451';
+import { printShopping, printForCrew } from './printout.js?v=2612011451';
 
 const TOPS = [['#D9D4CA', 'Светъл камък'], ['#F2F1EC', 'Бял'], ['#E6E3DD', 'Мрамор'], ['#8E8F8C', 'Бетон'], ['#4A4A4C', 'Гранит'], ['#26282A', 'Черен'], ['#C49A6C', 'Дъб'], ['#6B4A33', 'Орех']];
 // Десният панел: детайлите на избраното (стая, позиция, врата/прозорец)
@@ -147,7 +147,7 @@ function ItemDetails({ it, doc, mut, patchItem, rotate, removeItem, canEdit, can
     ${it.cat === 'material' || it.unit === 'м²' ? html`<label class="fld"><span>Сметни количеството от стаята (+10% фира)</span>
       <select class="in" disabled=${dis} value=${it.qtyAuto || ''} onChange=${(ev) => P({ qtyAuto: ev.target.value, unit: ev.target.value ? 'м²' : it.unit })}>
         <option value="">Ръчно</option><option value="floor">По площта на пода</option><option value="walls">По площта на стените</option></select></label>` : null}
-    <label class="fld"><span>За</span><select class="in" disabled=${dis} value=${it.roomId || ''} onChange=${(ev) => { const v = ev.target.value; P(v ? { roomId: v } : { roomId: '', placed: false }); if (v) setRoomId(v); }}><option value="">Целия апартамент</option>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>
+    <label class="fld"><span>За</span><select class="in" disabled=${dis} value=${it.roomId || ''} onChange=${(ev) => { const v = ev.target.value; P(v ? { roomId: v } : { roomId: '', placed: false }); if (v) setRoomId(v); }}><option value="">Целия апартамент</option>${doc.rooms.map((r) => html`<option value=${r.id}>${roomLabel(doc, r)}</option>`)}</select></label>
 
     ${physical ? html`<div class="box">
       <div class="box-h">Размери<span class="row" style="gap:8px;font-weight:600;font-size:13px">На плана <button class=${'sw' + (it.placed ? ' on' : '')} disabled=${dis} onClick=${() => P({ placed: !it.placed })} aria-label="На плана"></button></span></div>
@@ -251,7 +251,7 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
     const n = doc.items.filter((i) => i.roomId === room.id).length;
     if (!confirm(`Да изтрия ли „${room.name}“${n ? ` и ${n} позиции в нея` : ''}?`)) return;
     mut((d) => { d.rooms = d.rooms.filter((r) => r.id !== room.id); d.items = d.items.filter((i) => i.roomId !== room.id); });
-    const next = doc.rooms.find((r) => r.id !== room.id); setRoomId(next && next.id); setSelId(null);
+    const next = doc.rooms.find((r) => r.id !== room.id && floorOf(doc, r) === floorOf(doc, room)) || doc.rooms.find((r) => r.id !== room.id); setRoomId(next && next.id); setSelId(null);
   };
   const items = doc.items.filter((i) => i.roomId === room.id);
   const nEl = pointCount(room, 'el'), nVik = pointCount(room, 'vik');
@@ -268,6 +268,10 @@ function RoomDetails({ doc, room, mut, patchRoom, canEdit, select, setRoomId, se
       <label class="fld"><span>${room.slope ? 'Най-високо' : 'Височина'}</span><${NumIn} value=${room.h} disabled=${dis} min=${150} suf="см" onChange=${(v) => patchRoom({ h: v })}/></label>
     </div>
     ${canEdit && onShapeEdit ? html`<button class="btn pri" style="justify-self:start" onClick=${onShapeEdit}>${I.edit()} Промени формата: ъгли и стени</button>` : null}
+    ${multiFloor(doc) ? html`<label class="fld"><span>Етаж</span><select class="in" disabled=${dis} value=${floorOf(doc, room)} onChange=${(e) => { const f = e.target.value;
+      // на другия етаж стаята застава след неговите стаи (позицията ѝ се нарежда наново)
+      mut((d) => { const r = d.rooms.find((x) => x.id === room.id); r.floor = f; delete r.planX; delete r.planY; }); setRoomId(room.id); }}>
+      ${floorsOf(doc).map((f) => html`<option value=${f.id}>${f.name}</option>`)}</select></label>` : null}
     <dl class="kv"><dt>Под</dt><dd>${num(roomArea(room), 2)} м²</dd>${room.slope ? html`<dt>Площ с височина над 1,5 м</dt><dd>${num(usableArea(room), 2)} м²</dd><dt>Скосен таван (покрив)</dt><dd>${num(slopeArea(room), 1)} м²</dd>` : null}<dt>Стени (без врати и прозорци)</dt><dd>${num(wallArea(room), 1)} м²</dd>
       <dt>Позиции</dt><dd>${items.length}${!hp ? ' · ' + m(items.reduce((s, i) => s + itemTotal(i, doc), 0)) : ''}</dd></dl>
     ${room.poly ? html`<div class="row"><span class="mu" style="font-size:12.5px;flex:1">Стаята е с ${room.poly.length} стени (нестандартна форма). Ширината и дължината я разпъват пропорционално.</span>
@@ -562,7 +566,7 @@ function Compare({ a, b }) {
 // ---------------- Експорт ----------------
 function rowsOf(doc, hp) {
   return doc.items.map((it) => { const e = eff(it); const r = doc.rooms.find((x) => x.id === it.roomId);
-    return { 'Стая': r ? r.name : 'Целия апартамент', 'Категория': catName(it.cat), 'Име': e.name, 'Магазин': e.store || '', ...(hp ? {} : { 'Цена': Number(e.price) || 0 }), 'Количество': effQty(it, doc), 'Мярка': it.unit, ...(hp ? {} : { 'Общо': Math.round(itemTotal(it, doc) * 100) / 100 }), 'Статус': statusOf(it.status).name, 'Доставка': itemEta(it) ? itemEta(it).toLocaleDateString('bg-BG') : 'доставено', 'Размер (см)': `${e.w}×${e.d}×${e.h}`, ...(hp ? {} : { 'Линк': e.url || '' }), 'Бележка': it.note || '' }; });
+    return { 'Стая': r ? roomLabel(doc, r) : 'Целия апартамент', 'Категория': catName(it.cat), 'Име': e.name, 'Магазин': e.store || '', ...(hp ? {} : { 'Цена': Number(e.price) || 0 }), 'Количество': effQty(it, doc), 'Мярка': it.unit, ...(hp ? {} : { 'Общо': Math.round(itemTotal(it, doc) * 100) / 100 }), 'Статус': statusOf(it.status).name, 'Доставка': itemEta(it) ? itemEta(it).toLocaleDateString('bg-BG') : 'доставено', 'Размер (см)': `${e.w}×${e.d}×${e.h}`, ...(hp ? {} : { 'Линк': e.url || '' }), 'Бележка': it.note || '' }; });
 }
 async function exportExcel(doc, hp) {
   if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
@@ -572,7 +576,7 @@ async function exportExcel(doc, hp) {
     const rows = []; for (const c of doc.contractors) { const paid = (c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0); rows.push({ 'Майстор': c.name, 'Работа': c.trade, 'Телефон': c.phone, 'Уговорено': Number(c.price) || 0, 'Платено': paid, 'Остава': (Number(c.price) || 0) - paid, 'От': c.start, 'До': c.end }); }
     X.utils.book_append_sheet(wb, X.utils.json_to_sheet(rows), 'Майстори');
   }
-  X.utils.book_append_sheet(wb, X.utils.json_to_sheet(doc.rooms.map((r) => ({ 'Стая': r.name, 'Ширина (см)': r.w, 'Дължина (см)': r.d, 'Височина (см)': r.h, 'Под (м²)': Math.round(roomArea(r) * 100) / 100, 'Стени (м²)': Math.round(wallArea(r) * 10) / 10 }))), 'Стаи');
+  X.utils.book_append_sheet(wb, X.utils.json_to_sheet(doc.rooms.map((r) => ({ 'Стая': r.name, ...(multiFloor(doc) ? { 'Етаж': floorsOf(doc).find((f) => f.id === floorOf(doc, r)).name } : {}), 'Ширина (см)': r.w, 'Дължина (см)': r.d, 'Височина (см)': r.h, 'Под (м²)': Math.round(roomArea(r) * 100) / 100, 'Стени (м²)': Math.round(wallArea(r) * 10) / 10 }))), 'Стаи');
   X.writeFile(wb, (doc.name || 'ремонт').replace(/[\\/:*?"<>|]/g, '') + '.xlsx');
 }
 function exportPdf(doc, calc, hp) {
@@ -580,7 +584,7 @@ function exportPdf(doc, calc, hp) {
   const rows = rowsOf(doc, hp);
   const cols = Object.keys(rows[0] || { 'Име': '' }).filter((k) => !['Линк', 'Бележка', 'Размер (см)'].includes(k));
   const body = `<div class="print-doc"><h1 style="margin:0 0 4px">${esc(doc.name)}</h1>
-    <p style="margin:0 0 14px;color:#555">${doc.rooms.length} стаи · ${num(calc.area, 1)} м²${hp ? '' : ` · Общо ${esc(money(calc.total, doc))}${doc.budget ? ` от бюджет ${esc(money(doc.budget, doc))}` : ''}`} · Готово до ${esc(fDateLong(calc.ready))}</p>
+    <p style="margin:0 0 14px;color:#555">${multiFloor(doc) ? floorsOf(doc).length + ' етажа · ' : ''}${doc.rooms.length} стаи · ${num(calc.area, 1)} м²${hp ? '' : ` · Общо ${esc(money(calc.total, doc))}${doc.budget ? ` от бюджет ${esc(money(doc.budget, doc))}` : ''}`} · Готово до ${esc(fDateLong(calc.ready))}</p>
     <table><thead><tr>${cols.map((c) => `<th class="${['Цена', 'Общо', 'Количество'].includes(c) ? 'r' : ''}">${c}</th>`).join('')}</tr></thead>
     <tbody>${rows.map((r) => `<tr>${cols.map((c) => `<td class="${['Цена', 'Общо', 'Количество'].includes(c) ? 'r' : ''}">${typeof r[c] === 'number' && (c === 'Цена' || c === 'Общо') ? esc(money(r[c], doc)) : esc(r[c])}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${!hp && (doc.contractors || []).length ? `<h3>Майстори</h3><table><tr><th>Майстор</th><th>Работа</th><th class="r">Уговорено</th><th class="r">Платено</th></tr>${doc.contractors.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.trade)}</td><td class="r">${esc(money(Number(c.price) || 0, doc))}</td><td class="r">${esc(money((c.payments || []).reduce((a, p) => a + (Number(p.amount) || 0), 0), doc))}</td></tr>`).join('')}</table>` : ''}
@@ -626,7 +630,7 @@ export function AddItemModal({ doc, room, onClose, onAdd, onKitchen, onCalc, ini
       <label class="fld"><span>1. Отвори продукта, маркирай всичко (Ctrl+A), копирай и го постави тук</span><textarea class="in" style="min-height:54px" placeholder="Постави текста от страницата…" onInput=${(e) => { if (e.target.value.length > 20) fromText(e.target.value); }}></textarea></label>
       <span class="mu" style="font-size:12.5px">2. На компютър: сложи си отметката „+ Планер“ (в „Документи“ → „Отметка за браузъра“) и я натискай на страницата на продукта.</span></div>` : null}
     <div class="chips">${CATS.map((c) => html`<button class=${'chip' + (p.cat === c.id ? ' on' : '')} onClick=${() => { setPreset(null); S({ cat: c.id, unit: c.id === 'material' ? 'м²' : c.id === 'work' ? 'час' : c.id === 'fees' ? 'услуга' : c.id === 'transport' ? 'курс' : 'бр', placed: c.id === 'furniture' || c.id === 'appliance', ...(c.id === 'fees' || c.id === 'transport' ? { roomId: '' } : {}) }); }}>${c.name}</button>`)}</div>
-    <label class="fld"><span>За</span><select class="in" value=${p.roomId} onChange=${(e) => S({ roomId: e.target.value })}><option value="">Целия апартамент</option>${doc.rooms.map((r) => html`<option value=${r.id}>${r.name}</option>`)}</select></label>
+    <label class="fld"><span>За</span><select class="in" value=${p.roomId} onChange=${(e) => S({ roomId: e.target.value })}><option value="">Целия апартамент</option>${doc.rooms.map((r) => html`<option value=${r.id}>${roomLabel(doc, r)}</option>`)}</select></label>
     ${PRESETS.some((x) => x.cat === p.cat) || p.cat === 'other' ? html`<div class="presets">${PRESETS.filter((x) => x.cat === p.cat || (p.cat === 'other' && x.w)).map((x) => html`<button class=${'preset' + (preset === x.name ? ' on' : '')} onClick=${() => pick(x)}>${x.name}<small>${x.w ? `${x.w}×${x.d} см` : x.unit}</small></button>`)}</div>` : null}
     <label class="fld"><span>Име</span><input class="in" value=${p.name} onInput=${(e) => S({ name: e.target.value })} placeholder=${p.cat === 'material' ? 'напр. Ламинат дъб' : 'напр. Диван „Велур“'}/></label>
     <div class="grid3">
@@ -688,11 +692,30 @@ export function ShareModal({ pid, doc, onClose }) {
   <//>`;
 }
 
-export function SettingsModal({ doc, mut, isOwner, onDelete, onClose }) {
+// Етажите на проекта: имена, нов етаж, махане на празен етаж
+function FloorsBox({ doc, mut, onFloor }) {
+  const fs = floorsOf(doc), multi = fs.length > 1;
+  const n = (id) => doc.rooms.filter((r) => floorOf(doc, r) === id).length;
+  const add = () => { let f; mut((d) => { f = addFloor(d); }); toast(`Добавих „${f.name}“. Избери го над плана и добави стаите му.`, 4500); };
+  const del = (f) => mut((d) => { d.floors = d.floors.filter((x) => x.id !== f.id); if (d.floors.length < 2) { const k = d.floors[0].id; d.rooms.forEach((r) => { r.floor = k; }); } });
+  return html`<div class="hr"></div>
+    <div class="fld"><span>Етажи</span>
+      ${multi ? html`<div class="fl-list">${fs.map((f) => { const c = n(f.id); return html`<div class="fl-row">
+        <${TextIn} value=${f.name} onChange=${(v) => mut((d) => { const x = d.floors.find((q) => q.id === f.id); if (x) x.name = v.trim() || x.name; })}/>
+        <small>${c} ${c === 1 ? 'стая' : 'стаи'}</small>
+        <button class="btn ghost sm icon" disabled=${c > 0} title=${c ? 'Първо премести или изтрий стаите на този етаж' : 'Махни етажа'} aria-label="Махни етажа" onClick=${() => del(f)}>${I.trash()}</button>
+      </div>`; })}</div>` : html`<span class="mu" style="font-size:12.5px">Проектът е на един етаж. За мезонет или къща добави етаж: бюджетът, етапите и майсторите остават общи.</span>`}
+      <button class="btn sm" style="justify-self:start" onClick=${add}>${I.layers()} Добави етаж</button>
+      ${multi ? html`<span class="mu" style="font-size:12.5px">Стая се мести на друг етаж от нейните настройки („Етаж“ под размерите).</span>` : null}
+    </div>`;
+}
+
+export function SettingsModal({ doc, mut, isOwner, onDelete, onClose, onFloor }) {
   return html`<${Modal} title="Проект" onClose=${onClose} footer=${html`<button class="btn pri" onClick=${onClose}>Готово</button>`}>
     <label class="fld"><span>Име</span><${TextIn} value=${doc.name} onChange=${(v) => mut((d) => { d.name = v; })}/></label>
     ${!doc.pricesHidden ? html`<div class="grid2"><label class="fld"><span>Бюджет</span><${NumIn} value=${doc.budget} min=${0} suf=${doc.currency} onChange=${(v) => mut((d) => { d.budget = v; })}/></label>
       <label class="fld"><span>Валута</span><select class="in" value=${doc.currency} onChange=${(e) => mut((d) => { d.currency = e.target.value; })}><option value="€">€</option><option value="лв">лв</option><option value="$">$</option></select></label></div>` : null}
+    <${FloorsBox} doc=${doc} mut=${mut} onFloor=${onFloor}/>
     ${isOwner ? html`<div class="hr"></div><button class="btn sm danger" style="justify-self:start" onClick=${() => { if (confirm(`Да изтрия ли завинаги „${doc.name}“? Това не може да се върне.`)) onDelete(); }}>${I.trash()} Изтрий проекта</button>` : null}
   <//>`;
 }
